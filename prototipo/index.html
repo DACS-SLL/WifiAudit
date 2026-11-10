@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WiFiAudit · Panel de laboratorio</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="overrides.css">
+  <link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#dashboard" data-module="dashboard"><span>◉</span> WiFiAudit <small>LAB</small></a>
+      <p class="nav-label">PANEL</p>
+      <nav aria-label="Módulos de WiFiAudit">
+        <button data-module="dashboard">▦ <span>Dashboard</span></button>
+        <button data-module="inventario">⌁ <span>Inventario</span></button>
+        <button data-module="autorizacion">✓ <span>Autorización</span></button>
+        <button data-module="evaluacion">◈ <span>Evaluación</span></button>
+        <button data-module="prueba">◌ <span>Prueba controlada</span></button>
+        <button data-module="diccionarios">▤ <span>Diccionarios</span></button>
+        <button data-module="resultados">◴ <span>Resultados</span></button>
+        <button data-module="alertas">⚑ <span>Alertas</span></button>
+        <button data-module="auditorias">▤ <span>Historial</span></button>
+      </nav>
+      <div class="side-note">Uso exclusivo en redes propias y autorizadas del laboratorio.</div>
+    </aside>
+    <main>
+      <header>
+        <div><p id="crumb">WIFIAUDIT / DASHBOARD</p><h1 id="page-title">Dashboard</h1></div>
+        <div class="header-actions"><label class="flow-control"><span>Vista</span><select id="flow-select"><option value="normal">Flujo normal</option><option value="authorization-rejected">Alternativo · autorización rechazada</option><option value="timeout">Alternativo · sin evidencia / tiempo límite</option><option value="service-unavailable">Alternativo · servicio no disponible</option></select></label><button id="toggle-sidebar" class="quiet panel-toggle" aria-expanded="true" aria-label="Ocultar panel" title="Ocultar panel"><span aria-hidden="true">☰</span></button><span class="demo-badge">ENTORNO DE DEMOSTRACIÓN</span><button id="reset-data" class="quiet">Restablecer datos</button></div>
+      </header>
+      <section id="notice" role="status" aria-live="polite"></section>
+      <section id="view" aria-live="polite"></section>
+    </main>
+  </div>
+  <div id="modal-root" aria-live="polite"></div>
+  <script src="captura-local.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

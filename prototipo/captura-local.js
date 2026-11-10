@@ -1,0 +1,1 @@
+window.WifiAuditCapture = {"generatedAt":"2026-11-08T23:38:00-05:00","source":"LAN local anonimizada","networks":[{"id":"lab-lan-e3b0c442","name":"Conexión LAN de laboratorio","channel":"—","signal":"No aplica","protocol":"Cableada","cipher":"No aplica","authorized":true,"level":"Observado","note":"Conexión local anonimizada; sin IP, MAC ni credenciales."}]};
