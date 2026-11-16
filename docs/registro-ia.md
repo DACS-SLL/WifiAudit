@@ -3,6 +3,8 @@
 | Fecha | Tarea | Herramienta | Archivos y alcance | Verificación | Responsable humano |
 | --- | --- | --- | --- | --- | --- |
 | 16/11/2026 | DC1 | Codex | Contrato API y modelo de datos; comparación con rama Alvaro bca6c85 | Lectura del prototipo y documentación oficial FastAPI/SQLite; acuerdo de equipo pendiente | Daniel Casas; revisor Enyelbert Panta |
+| 16/11/2026 | DC2 | Codex | API, modelos, SQLite, configuración, CI y pruebas | 21 pruebas iniciales aprobadas; ver reporte consolidado | Daniel Casas; revisión de Enyelbert pendiente |
+| 16/11/2026 | DC3 | Codex | Reglas, pruebas, OpenAPI, demostración y guía | Fuentes primarias FTC/Apple/Microsoft; casos sintéticos y recuperación histórica; ver reporte consolidado | Daniel Casas; revisión de Enyelbert pendiente |
 
 La asistencia no sustituye la explicación del código por el autor, revisión de otro
 integrante ni aprobación académica. No se proporcionaron claves ni capturas reales.

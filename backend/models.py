@@ -90,3 +90,13 @@ class AuditPage(Model):
     items: list[Audit]
     limit: int
     offset: int
+
+
+class ErrorDetail(Model):
+    code: str
+    message: str
+    fields: list[str] | None = None
+
+
+class ErrorResponse(Model):
+    error: ErrorDetail

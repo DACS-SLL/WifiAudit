@@ -101,6 +101,7 @@ Solicitudes repetidas válidas crean auditorías distintas; la UI debe impedir d
 | 403 | `authorization_invalid` | Pedir permiso nuevo para la red, comprobar vigencia/revocación |
 | 404 | `not_found` | Actualizar la selección; no sustituir por la primera red |
 | 422 | `validation_error` | Corregir formulario; `fields` identifica campos sin devolver valores sensibles |
+| 500 | `internal_error` | Comunicar el fallo; no mostrar una auditoría como completada |
 | 503 | `storage_unavailable` | Mostrar indisponibilidad y permitir reintento; no presentar datos falsos |
 
 Un rechazo no crea auditoría. Fallos de escritura revierten la transacción.

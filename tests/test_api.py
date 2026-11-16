@@ -55,16 +55,17 @@ def audit(client, identity, authorization):
 
 
 def test_persistence_after_restart(setup):
-    client, path, _, _ = setup
+    client, path, time, _ = setup
     identity = network(client)
     auth = permission(client, identity)
     response = audit(client, identity, auth)
     assert response.status_code == 201
     record = response.json()
-    with TestClient(create_app(path, TOKEN, evaluator=stub_evaluation), headers=HEADERS) as restarted:
+    with TestClient(create_app(path, TOKEN, clock=lambda: time[0], evaluator=stub_evaluation), headers=HEADERS) as restarted:
         assert restarted.get(f"/api/v1/audits/{record['id']}").json() == record
         assert restarted.get(f"/api/v1/networks/{identity}").status_code == 200
         assert restarted.get("/api/v1/audits").json()["items"] == [record]
+        assert audit(restarted, identity, auth).status_code == 201
     assert record["durationMs"] >= 0
     assert record["networkSnapshot"]["source"] == "synthetic"
 
@@ -85,6 +86,20 @@ def test_permission_failure_never_evaluates_or_persists(setup, mode):
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "authorization_invalid"
     assert calls == []
+    assert client.get("/api/v1/audits").json()["items"] == []
+
+
+def test_storage_failure_returns_safe_error_and_no_partial_audit(setup):
+    client, path, _, _ = setup
+    identity = network(client)
+    auth = permission(client, identity)
+    with sqlite3.connect(path) as connection:
+        connection.execute("""CREATE TRIGGER simulate_storage_failure BEFORE INSERT ON audits
+            BEGIN SELECT RAISE(ABORT, 'internal-storage-detail'); END""")
+    response = audit(client, identity, auth)
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "storage_unavailable"
+    assert "internal-storage-detail" not in response.text
     assert client.get("/api/v1/audits").json()["items"] == []
 
 

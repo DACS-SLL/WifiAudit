@@ -1,0 +1,70 @@
+{
+  "dataType": "synthetic",
+  "network": {
+    "name": "Laboratorio sintético DC3",
+    "channel": 6,
+    "signalDbm": -58.0,
+    "protocol": "WPA2",
+    "cipher": "CCMP",
+    "authentication": "PSK",
+    "source": "synthetic",
+    "note": "",
+    "id": "9164b775-bd5f-4154-9445-e7b955c0ae7a",
+    "createdAt": "2026-11-16T23:11:02.007325+00:00"
+  },
+  "rejectedWithoutPermission": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "authorization_invalid",
+        "message": "El permiso no es válido para esta red u operación."
+      }
+    }
+  },
+  "authorization": {
+    "id": "3ca73d23-e4f7-48cf-b9ae-22d839b3a2e9",
+    "networkId": "9164b775-bd5f-4154-9445-e7b955c0ae7a",
+    "actorName": "Operador de demostración",
+    "scope": "configurationAssessment",
+    "grantedAt": "2026-11-16T23:11:02.022818+00:00",
+    "expiresAt": "2026-11-17T00:11:02.022818+00:00",
+    "revokedAt": null
+  },
+  "audit": {
+    "id": "33153f47-8913-41e2-85f3-88118d72def4",
+    "networkId": "9164b775-bd5f-4154-9445-e7b955c0ae7a",
+    "authorizationId": "3ca73d23-e4f7-48cf-b9ae-22d839b3a2e9",
+    "operation": "configurationAssessment",
+    "status": "completed",
+    "startedAt": "2026-11-16T23:11:02.030179+00:00",
+    "finishedAt": "2026-11-16T23:11:02.030428+00:00",
+    "durationMs": 0.242,
+    "networkSnapshot": {
+      "name": "Laboratorio sintético DC3",
+      "channel": 6,
+      "signalDbm": -58.0,
+      "protocol": "WPA2",
+      "cipher": "CCMP",
+      "authentication": "PSK",
+      "source": "synthetic",
+      "note": "",
+      "id": "9164b775-bd5f-4154-9445-e7b955c0ae7a",
+      "createdAt": "2026-11-16T23:11:02.007325+00:00"
+    },
+    "result": {
+      "level": "review",
+      "explanation": "Se declara WPA2 con CCMP; estos datos no bastan para aprobar la seguridad.",
+      "ruleId": "R04",
+      "rulesVersion": "1.0.0",
+      "recommendations": [
+        "Verificar autenticación, firmware, PMF, WPS y política de contraseñas con evidencia adicional."
+      ],
+      "limitations": [
+        "Evalúa únicamente los metadatos suministrados; no verifica su origen ni realiza captura inalámbrica.",
+        "No mide fortaleza de contraseña ni garantiza ausencia de vulnerabilidades o suplantación.",
+        "No comprueba firmware, PMF, WPS ni políticas de acceso; requieren evidencia adicional."
+      ]
+    }
+  },
+  "sameResultAfterRestart": true
+}

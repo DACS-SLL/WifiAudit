@@ -18,8 +18,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.database import Database, insert
 from backend.models import (
     Audit, AuditInput, AuditPage, Authorization, AuthorizationInput,
-    Evaluation, Network, NetworkInput, NetworkPage,
+    ErrorResponse, Evaluation, Network, NetworkInput, NetworkPage,
 )
+from backend.rules import evaluate
 
 
 def utc_now():
@@ -44,17 +45,15 @@ def read_audit(row):
     return record
 
 
-def unavailable_evaluator(network):
-    fail(503, "evaluation_unavailable", "Las reglas de evaluación todavía no están instaladas.")
-
-
-def create_app(db_path=None, token=None, clock=utc_now, evaluator=unavailable_evaluator):
+def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
     token = token if token is not None else os.getenv("WIFIAUDIT_API_TOKEN", "")
     if len(token) < 32:
         raise RuntimeError("Configura WIFIAUDIT_API_TOKEN con al menos 32 caracteres aleatorios.")
     db_path = db_path or os.getenv("WIFIAUDIT_DB_PATH") or Path(__file__).resolve().parents[1] / "data" / "wifiaudit.db"
     database = Database(db_path)
-    app = FastAPI(title="WiFiAudit · API local", version="0.1.0")
+    app = FastAPI(title="WiFiAudit · API local", version="0.1.0", responses={
+        code: {"model": ErrorResponse} for code in (401, 403, 404, 422, 500, 503)
+    })
     bearer = HTTPBearer(auto_error=False)
 
     def authenticate(credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
@@ -84,6 +83,12 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=unavailable_ev
         return JSONResponse({"error": {
             "code": "storage_unavailable", "message": "No se pudo acceder al almacenamiento."
         }}, status_code=503)
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request, error):
+        return JSONResponse({"error": {
+            "code": "internal_error", "message": "La operación no pudo completarse."
+        }}, status_code=500)
 
     @app.get("/health")
     def health():
