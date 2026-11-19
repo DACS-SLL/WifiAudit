@@ -43,11 +43,11 @@ El token local da acceso al servicio; el permiso por red es una comprobación di
 
 Evidencia: reglas, referencias, pruebas y resultado con `rulesVersion`.
 
-## Antes de pedir aprobación a Enyelbert
+## Antes de registrar tu decisión de revisión
 
 - [ ] Puedo explicar el recorrido sin leer una respuesta de IA.
 - [ ] Ejecuté las pruebas y guardé el resultado y commit utilizados.
-- [ ] Enyelbert revisó contrato, autorización, datos y reglas.
+- [ ] Revisé contrato, autorización, datos y reglas; registré commit, pruebas, observaciones y decisión en el PR.
 - [ ] Álvaro confirmó qué debe cambiar para consumir la API.
 - [ ] Registré bloqueos y evidencia; no marqué tareas como aceptadas sin revisión.
 

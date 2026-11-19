@@ -12,7 +12,7 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 
 Al 19/11/2026, esta rama prepara **DC1, DC2 y DC3 para revisión**: contrato API 0.2,
 modelo de datos, persistencia SQLite, permisos por red y evaluación explicable.
-No están aprobadas por otro integrante. El frontend de la rama `Alvaro` y el motor
+La decisión de revisión de Daniel sigue pendiente. El frontend de la rama `Alvaro` y el motor
 de Enyelbert todavía no están conectados a este backend.
 La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
 de señal y fechas de medición y almacenamiento independientes. Los permisos de

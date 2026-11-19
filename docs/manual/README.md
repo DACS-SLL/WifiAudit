@@ -1,6 +1,6 @@
 # Manual de usuario · entrega pendiente
 
-Responsable: Álvaro Machaca, con revisión de Enyelbert. Borrador al 20/11,
+Responsable: Álvaro Machaca, con revisión de Daniel. Borrador al 20/11,
 candidata al 01/12 y final al 04/12/2026.
 
 Usar la plantilla de `base_trabajo_ciber/docs/07-manual-usuario-plantilla.md`.

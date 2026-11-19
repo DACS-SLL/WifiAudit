@@ -7,5 +7,7 @@
 | 16/11/2026 | DC3 | Codex | Reglas, pruebas, OpenAPI, demostración y guía | Fuentes primarias FTC/Apple/Microsoft; casos sintéticos y recuperación histórica; ver reporte consolidado | Daniel Casas; revisión de Enyelbert pendiente |
 | 19/11/2026 | Integración DC1–DC3 | Codex | Contrato 0.2, esquema SQLite, permisos por alcance, observaciones, reglas, pruebas y ejemplo | 33 pruebas locales aprobadas; integración con motor/interfaz y revisión humana pendientes | Daniel Casas; revisión de Enyelbert pendiente |
 
-La asistencia no sustituye la explicación del código por el autor, revisión de otro
-integrante ni aprobación académica. No se proporcionaron claves ni capturas reales.
+Desde el 19/11/2026, Daniel Casas asume todas las revisiones; las entradas anteriores
+conservan la asignación vigente cuando se escribieron. Su decisión de revisión sobre
+el commit actual sigue pendiente. La asistencia no sustituye la explicación del código,
+la revisión documentada ni la aprobación académica. No se proporcionaron claves ni capturas reales.

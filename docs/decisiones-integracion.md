@@ -78,12 +78,12 @@ token al cliente se acuerdan antes de habilitar CORS o una interfaz remota.
 | Adaptador ausente o error de lectura | Enyelbert | Daniel | Error claro, sin inventario antiguo presentado como actual |
 | WPA2, WPA3 y desconocido | Enyelbert | Daniel | Estándar, seguridad, autenticación, cifrado y canal comparados con evidencia saneada |
 | Señal disponible en una o ambas medidas | Enyelbert | Daniel | Unidades correctas; campo no medido `null`; ninguna conversión inventada |
-| Dos mediciones de un `assetId` | Daniel | Enyelbert | Identidad estable, IDs internos distintos, historial y snapshot conservados |
-| `observedAt` frente a `createdAt` | Daniel | Enyelbert | UTC válido, fecha de servidor independiente y caso de fecha incoherente |
-| Permiso ausente, vencido, revocado o de otro radio | Daniel | Enyelbert | Rechazo sin auditoría ni evaluación iniciada |
-| Protocolo conocido, ambiguo y ausente | Daniel | Enyelbert | Nivel, razón, regla, versión y límites; `wifiStandard` no altera el nivel |
-| Inventario con datos, vacío y error | Álvaro | Enyelbert | Pantalla conectada al contrato 0.2; modo simulado distinguible |
-| Consentimiento de un radio y rechazo de otro | Álvaro | Enyelbert | La interfaz muestra estado real del backend y no concede permisos por sí sola |
+| Dos mediciones de un `assetId` | Daniel | Daniel | Identidad estable, IDs internos distintos, historial y snapshot conservados |
+| `observedAt` frente a `createdAt` | Daniel | Daniel | UTC válido, fecha de servidor independiente y caso de fecha incoherente |
+| Permiso ausente, vencido, revocado o de otro radio | Daniel | Daniel | Rechazo sin auditoría ni evaluación iniciada |
+| Protocolo conocido, ambiguo y ausente | Daniel | Daniel | Nivel, razón, regla, versión y límites; `wifiStandard` no altera el nivel |
+| Inventario con datos, vacío y error | Álvaro | Daniel | Pantalla conectada al contrato 0.2; modo simulado distinguible |
+| Consentimiento de un radio y rechazo de otro | Álvaro | Daniel | La interfaz muestra estado real del backend y no concede permisos por sí sola |
 
 Cada ejecución registra commit, fecha, caso, resultado esperado, resultado observado,
 evidencia saneada y revisor. El recorrido conjunto de aceptación es: permiso de
@@ -91,6 +91,9 @@ descubrimiento → observación del radio propio → guardado con `assetId` y `o
 inventario → permiso de evaluación → resultado explicado → consulta tras reinicio.
 Las pruebas sintéticas verifican componentes; el hito integrado requiere este recorrido
 con el equipo autorizado y la versión exacta del código.
+
+Desde el 19/11/2026, Daniel realiza todas las revisiones. Cuando también sea el autor,
+registra su auto revisión y decisión en el PR con la misma evidencia exigida a los demás.
 
 ## Trabajo técnico pendiente
 
@@ -100,5 +103,5 @@ con el equipo autorizado y la versión exacta del código.
   permiso local; acordar revocación y salida conforme al contrato 0.2.
 - Álvaro: retirar la referencia a un script ausente y adaptar `api.js` al contrato único;
   probar inventario, errores y autorización contra el backend real.
-- Equipo: revisar y aprobar el contrato 0.2 antes de declarar integración o cerrar el
+- Daniel: revisar y aprobar el contrato 0.2 antes de declarar integración o cerrar el
   PR #1. El manual y la memoria deben describir la versión que realmente se entregue.
