@@ -13,7 +13,14 @@
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const now = () => new Intl.DateTimeFormat("es-PE", { dateStyle:"short", timeStyle:"short" }).format(new Date());
   const id = prefix => `${prefix}-${Date.now()}`;
+  const api = window.WifiAuditApi;
   const names = { dashboard:"Dashboard", inventario:"Inventario", autorizacion:"Autorización", evaluacion:"Evaluación de seguridad", prueba:"Prueba controlada", diccionarios:"Diccionarios", resultados:"Resultados", alertas:"Alertas", auditorias:"Historial de auditorías" };
+  const toUiNetwork = item => ({
+    id: String(item.id), name: String(item.name), channel: item.channel ?? "—",
+    signal: item.signalDbm === null || item.signalDbm === undefined ? (item.signal || "No aplica") : `${item.signalDbm} dBm`,
+    protocol: item.protocol || "Desconocido", cipher: item.cipher || "Desconocido",
+    access: item.access || "Pendiente", evaluation: item.evaluation || "", note: item.note || "Registro recibido del inventario de laboratorio."
+  });
 
   function automaticEvaluation(network) {
     const protocol = String(network.protocol || "").toUpperCase();
@@ -31,6 +38,7 @@
     const networks = seededNetworks();
     return {
       module:"dashboard", flow:"normal", selectedNetwork:networks[0].id, selectedReport:"AUD001", reportPreview:false, modal:null,
+      integration:{ mode:api?.mode || "simulada", source:DATA.captureSource || "Datos de demostración", error:"" },
       pages:{ inventario:1, diccionarios:1, resultados:1, alertas:1, auditorias:1 }, pageSizes:{}, tableFilters:{},
       networks,
       authorizations:[{ networkId:networks[0].id, date:"09/11/2026, 09:30" }],
@@ -44,7 +52,7 @@
   }
   function load() { try { return { ...defaults(), ...JSON.parse(localStorage.getItem(STORE) || "null") }; } catch { return defaults(); } }
   let state = load();
-  if (!["normal", "authorization-rejected", "timeout", "service-unavailable"].includes(state.flow)) state.flow = "normal";
+  if (!["normal", "inventory-empty", "authorization-rejected", "timeout", "service-unavailable"].includes(state.flow)) state.flow = "normal";
   function auditNumber(auditId) { const match = String(auditId || "").match(/^AUD(\d+)$/); return match ? Number(match[1]) : 0; }
   function formatAuditId(number) { return `AUD${String(number).padStart(3, "0")}`; }
   function normalizeAuditIds() { let highest = Math.max(0, ...state.history.map(item => auditNumber(item.id))); const changed = {}; state.history.slice().reverse().forEach(item => { if (!auditNumber(item.id)) { const previous = item.id; item.id = formatAuditId(++highest); changed[previous] = item.id; } }); if (changed[state.selectedReport]) state.selectedReport = changed[state.selectedReport]; state.auditCounter = Math.max(Number(state.auditCounter) || 0, highest); }
@@ -62,7 +70,7 @@
   const persist = (message="", type="") => { save(); setNotice(message, type); render(); };
   const statusClass = status => ({"Aprobada":"","Autorizada":"","Completada":"","Pendiente":"amber","Revisar":"amber","En evaluación":"amber","Limitada":"amber","No apta":"red","Fallida":"red","Cancelada":"red","Sin evaluar":"blue","No aplica":"blue","Revisada":"blue"}[status] || "blue");
   const pill = status => `<span class="pill ${statusClass(status)}">${esc(status)}</span>`;
-  const scenarioNotice = module => { const messages = {"authorization-rejected":"La autorización fue rechazada para esta demostración. La aplicación no permite iniciar una prueba y conserva el registro sin ejecutarla.",timeout:"La demostración representa una ejecución sin evidencia válida dentro del tiempo límite. Consulta Resultados para revisar el estado fallido precargado.","service-unavailable":`El servicio no está disponible para ${module}. No se muestran ni modifican datos hasta que se recupere la conexión.`}; return state.flow === "normal" ? "" : `<div class="notice ${state.flow === "service-unavailable" ? "error" : ""}">${messages[state.flow]}</div>`; };
+  const scenarioNotice = module => { const messages = {"inventory-empty":"La consulta se completó correctamente, pero no hay redes disponibles para mostrar.","authorization-rejected":"La autorización fue rechazada para esta demostración. La aplicación no permite iniciar una prueba y conserva el registro sin ejecutarla.",timeout:"La demostración representa una ejecución sin evidencia válida dentro del tiempo límite. Consulta Resultados para revisar el estado fallido precargado.","service-unavailable":`El servicio no está disponible para ${module}. No se muestran ni modifican datos hasta que se recupere la conexión.`}; return state.flow === "normal" ? "" : `<div class="notice ${state.flow === "service-unavailable" ? "error" : ""}">${messages[state.flow]}</div>`; };
   function paginate(items, key) {
     const size = Number(state.pageSizes?.[key] || 10);
     const count = Math.max(1, Math.ceil(items.length / size));
@@ -93,6 +101,7 @@
   }
   function inventario() {
     if (state.flow === "service-unavailable") return `<h2>Inventario de redes</h2>${scenarioNotice("el inventario")}<div class="error-box"><h2>No se pudo consultar el inventario</h2><p>Cambia a Flujo normal para reanudar la demostración.</p></div>`;
+    if (state.flow === "inventory-empty") return `<div class="create-row"><div><h2>Inventario de redes</h2><p class="lead">Gestiona las redes del laboratorio y genera su evaluación de seguridad.</p></div><button class="button" data-action="create" data-entity="network">Agregar red</button></div>${scenarioNotice("el inventario")}<div class="blank"><h2>No hay redes disponibles</h2><p>Cuando el servicio entregue una red autorizada, aparecerá aquí con sus datos observados.</p></div>`;
     const columns = [["red", row => row.name],["id", row => row.id],["canal", row => row.channel],["senal", row => row.signal],["seguridad", row => `${row.protocol} ${row.cipher}`],["evaluacion", row => row.evaluation || automaticEvaluation(row).status, [...new Set(state.networks.map(row => row.evaluation || automaticEvaluation(row).status))]],["acceso", row => authorized(row.id) ? "Autorizada" : "Pendiente", ["Autorizada","Pendiente"]]];
     const page = paginate(filterRows(state.networks, "inventario", columns), "inventario");
     return `<div class="create-row"><div><h2>Inventario de redes</h2><p class="lead">Gestiona las redes del laboratorio y genera su evaluación de seguridad.</p></div><button class="button" data-action="create" data-entity="network">Agregar red</button></div>${scenarioNotice("el inventario")}<p class="table-note">Origen de los datos: ${esc(DATA.captureSource)}. La evaluación se genera según protocolo y cifrado; puedes regenerarla desde Acciones.</p><div class="table-wrap"><table><thead><tr><th>Acciones</th><th>Red</th><th>ID</th><th>Canal</th><th>Señal</th><th>Seguridad / cifrado</th><th>Evaluación de seguridad</th><th>Acceso</th></tr>${filterRow("inventario", [null, ...columns])}</thead><tbody>${page.rows.map(inventoryRow).join("")}</tbody></table></div>${pagination("inventario", page)}`;
@@ -141,6 +150,8 @@
 
   function render() {
     title.textContent = names[state.module]; crumb.textContent = `WIFIAUDIT / ${names[state.module].toUpperCase()}`; flowSelect.value = state.flow;
+    const badge = document.getElementById("integration-badge");
+    if (badge) badge.textContent = state.integration?.error ? "API SIN CONEXIÓN" : state.integration?.mode === "remota" ? "API REMOTA" : "API SIMULADA";
     document.querySelectorAll("[data-module]").forEach(button => button.classList.toggle("active", button.dataset.module === state.module));
     const pages = { dashboard, inventario, autorizacion, evaluacion, prueba, diccionarios, resultados, alertas, auditorias };
     view.innerHTML = pages[state.module](); modalRoot.innerHTML = modal();
@@ -152,7 +163,7 @@
   function download(item) { const itemNetwork = network(item.networkId); const evaluation = automaticEvaluation(itemNetwork); const text = `WiFiAudit — Informe de auditoría\n\nID de resultado: ${item.id}\nFecha: ${item.date}\nRed saneada: ${itemNetwork.name} · ${item.networkId}\nEstado: ${item.status}\nDuración: ${item.duration}\n\nConfiguración observada\nProtocolo: ${itemNetwork.protocol}\nCifrado: ${itemNetwork.cipher}\nCanal: ${itemNetwork.channel}\nSeñal: ${itemNetwork.signal}\nEvaluación: ${itemNetwork.evaluation || evaluation.status}\n\nResultado\n${item.result}\n\nRecomendación\n${evaluation.advice}\n\nLimitaciones\nDatos de demostración o datos locales anonimizados. No contiene contraseñas, IP, MAC, BSSID ni evidencia privada. El informe no afirma una prueba de velocidad de Internet.\n`; const url = URL.createObjectURL(new Blob([text], {type:"text/plain"})); const anchor = document.createElement("a"); anchor.href = url; anchor.download = `wifiaudit-informe-${item.id}.txt`; anchor.click(); URL.revokeObjectURL(url); setNotice("Informe descargado."); }
   function downloadHistoryCsv() { const quote = value => `"${String(value ?? "").replaceAll('"', '""')}"`; const rows = state.history.map(item => [item.id, item.date, item.networkId, item.status, item.duration, item.result]); const csv = `\uFEFF${[["ID de resultado","Fecha","Red","Estado","Duración","Resultado"], ...rows].map(row => row.map(quote).join(";")).join("\r\n")}`; const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"})); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "wifiaudit-historial-auditorias.csv"; anchor.click(); URL.revokeObjectURL(url); setNotice("Historial exportado en formato compatible con Excel."); }
 
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const trigger = event.target.closest("[data-module],[data-go],[data-action]"); if (!trigger) return;
     if (trigger.dataset.module) { event.preventDefault(); go(trigger.dataset.module); return; }
     if (trigger.dataset.go) { go(trigger.dataset.go); return; }
@@ -166,7 +177,7 @@
     if (action === "select-network") { state.selectedNetwork = trigger.dataset.id; state.module = "autorizacion"; persist("Red seleccionada. Confirma la autorización antes de continuar."); return; }
     if (action === "open-test") { state.selectedNetwork = trigger.dataset.id; state.module = "prueba"; persist("Red autorizada. Puedes continuar con la prueba controlada."); return; }
     if (action === "evaluate") { generateEvaluation(trigger.dataset.id); state.module = "evaluacion"; persist("Evaluación de seguridad generada según la configuración observada."); return; }
-    if (action === "save-auth") { const consent = document.getElementById("consent"); if (!consent.checked) { setNotice("Debes confirmar propiedad y permiso para esta red.", "error"); return; } upsertAuthorization(state.selectedNetwork); state.module = "prueba"; persist("Autorización registrada. La red queda lista para una prueba controlada."); return; }
+    if (action === "save-auth") { const consent = document.getElementById("consent"); if (!consent.checked) { setNotice("Debes confirmar propiedad y permiso para esta red.", "error"); return; } try { const response = await api.authorize({ networkId:state.selectedNetwork, confirmed:true }); if (response.status !== "Autorizada") throw new Error(response.message || "La autorización no fue aceptada."); upsertAuthorization(state.selectedNetwork); state.module = "prueba"; persist(response.message || "Autorización registrada. La red queda lista para una prueba controlada."); } catch (error) { setNotice(error.message || "No se pudo registrar la autorización.", "error"); } return; }
     if (action === "start-job") { state.jobs.push({id:id("JOB"), networkId:state.selectedNetwork, status:"Ejecutando", started:now()}); persist("Demostración iniciada."); return; }
     if (action === "complete-job") { finishJob("Completada"); persist("La prueba quedó registrada como completada."); return; }
     if (action === "fail-job") { finishJob("Fallida"); persist("La prueba quedó registrada como fallida.", "error"); return; }
@@ -193,5 +204,21 @@
   flowSelect.addEventListener("change", () => { state.flow = flowSelect.value; const selectedStatus = state.flow === "normal" ? "Completada" : state.flow === "authorization-rejected" ? "Cancelada" : state.flow === "timeout" ? "Fallida" : null; const sample = selectedStatus ? state.history.find(row => row.status === selectedStatus) : null; if (sample) { state.selectedReport = sample.id; state.selectedNetwork = sample.networkId; } state.module = state.flow === "service-unavailable" ? "dashboard" : state.flow === "authorization-rejected" ? "autorizacion" : state.flow === "timeout" ? "prueba" : "inventario"; save(); render(); });
   document.getElementById("reset-data").addEventListener("click", () => { if (confirm("¿Restablecer todos los datos de demostración?")) { state = defaults(); setNotice("Datos precargados restablecidos."); save(); render(); } });
   const shell = document.querySelector(".shell"); const toggle = document.getElementById("toggle-sidebar"); toggle.addEventListener("click", () => { const hidden = shell.classList.toggle("panel-hidden"); const label = hidden ? "Mostrar panel" : "Ocultar panel"; toggle.setAttribute("aria-expanded", String(!hidden)); toggle.setAttribute("aria-label", label); toggle.title = label; });
+  async function loadInventoryFromApi() {
+    if (!api) return;
+    try {
+      const payload = await api.listInventory();
+      state.integration = { mode:api.mode, source:payload.meta?.source || "API de inventario", error:"" };
+      if (api.mode === "remota") {
+        state.networks = payload.items.map(toUiNetwork);
+        state.selectedNetwork = state.networks[0]?.id || null;
+      }
+    } catch (error) {
+      state.integration = { mode:api.mode, source:"", error:error.message || "No se pudo consultar el servicio." };
+      setNotice(state.integration.error, "error");
+    }
+    save(); render();
+  }
   render();
+  loadInventoryFromApi();
 })();

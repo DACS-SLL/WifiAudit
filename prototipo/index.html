@@ -29,7 +29,7 @@
     <main>
       <header>
         <div><p id="crumb">WIFIAUDIT / DASHBOARD</p><h1 id="page-title">Dashboard</h1></div>
-        <div class="header-actions"><label class="flow-control"><span>Vista</span><select id="flow-select"><option value="normal">Flujo normal</option><option value="authorization-rejected">Alternativo · autorización rechazada</option><option value="timeout">Alternativo · sin evidencia / tiempo límite</option><option value="service-unavailable">Alternativo · servicio no disponible</option></select></label><button id="toggle-sidebar" class="quiet panel-toggle" aria-expanded="true" aria-label="Ocultar panel" title="Ocultar panel"><span aria-hidden="true">☰</span></button><span class="demo-badge">ENTORNO DE DEMOSTRACIÓN</span><button id="reset-data" class="quiet">Restablecer datos</button></div>
+        <div class="header-actions"><label class="flow-control"><span>Vista</span><select id="flow-select"><option value="normal">Flujo normal</option><option value="inventory-empty">Alternativo · inventario vacío</option><option value="authorization-rejected">Alternativo · autorización rechazada</option><option value="timeout">Alternativo · sin evidencia / tiempo límite</option><option value="service-unavailable">Alternativo · servicio no disponible</option></select></label><button id="toggle-sidebar" class="quiet panel-toggle" aria-expanded="true" aria-label="Ocultar panel" title="Ocultar panel"><span aria-hidden="true">☰</span></button><span class="demo-badge" id="integration-badge">ENTORNO DE DEMOSTRACIÓN</span><button id="reset-data" class="quiet">Restablecer datos</button></div>
       </header>
       <section id="notice" role="status" aria-live="polite"></section>
       <section id="view" aria-live="polite"></section>
@@ -38,6 +38,7 @@
   <div id="modal-root" aria-live="polite"></div>
   <script src="captura-local.js"></script>
   <script src="data.js"></script>
+  <script src="api.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

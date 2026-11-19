@@ -11,7 +11,7 @@ const data = read("data.js");
 const css = read("styles.css") + read("overrides.css") + read("ui.css");
 
 // Carga básica: archivos requeridos y referencias correctas.
-["styles.css", "overrides.css", "ui.css", "captura-local.js", "data.js", "app.js"].forEach(file => {
+["styles.css", "overrides.css", "ui.css", "captura-local.js", "data.js", "api.js", "app.js"].forEach(file => {
   assert(html.includes(`"${file}"`), `index.html no carga ${file}`);
   assert(fs.existsSync(path.join(root, file)), `Falta ${file}`);
 });
@@ -54,7 +54,10 @@ assert(app.includes('data-form="${isNetwork ? "network" : "dictionary"}"') && ap
 assert(app.includes('validate-dictionary'), "Falta la validación de diccionarios");
 assert(app.includes('data-filter-table') && app.includes('download-report'), "Faltan filtros por columna o la descarga de informes");
 assert(app.includes('result-network-select') && app.includes('generate-report') && app.includes('download-history-csv'), "Faltan detalle de resultados o exportación del historial");
-assert(html.includes('authorization-rejected') && html.includes('service-unavailable') && app.includes('scenarioNotice'), "Faltan los flujos alternativos globales");
+assert(html.includes('inventory-empty') && html.includes('authorization-rejected') && html.includes('service-unavailable') && app.includes('scenarioNotice'), "Faltan los flujos alternativos globales");
+assert(app.includes('api.authorize') && app.includes('loadInventoryFromApi') && fs.existsSync(path.join(root, 'api.js')), "Falta la integración de la interfaz con el adaptador de API");
+const api = read('api.js');
+assert(api.includes('/v1/inventory') && api.includes('/v1/authorizations') && api.includes('SERVICE_UNAVAILABLE'), "El adaptador no implementa el contrato de inventario y autorización");
 assert(css.includes('.modal-backdrop') && css.includes('.pagination'), "Faltan estilos de modal o paginación");
 
 // La interfaz no muestra etiquetas RF en el menú y las oculta en encabezados.
