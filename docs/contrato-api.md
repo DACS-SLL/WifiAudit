@@ -1,5 +1,9 @@
 # DC1 · Contrato de API v0.1
 
+> **Actualización 19/11/2026:** el equipo decidió evolucionar este contrato.
+> Ver [acuerdos de integración 0.2](decisiones-integracion.md). Los nombres y rutas
+> descritos abajo representan la implementación 0.1; aún no son la versión integrada.
+
 Autor responsable: Daniel Casas. Preparado con asistencia de IA el 16/11/2026.
 Estado: propuesta implementable; pendiente de revisión de Enyelbert y acuerdo con Álvaro.
 
