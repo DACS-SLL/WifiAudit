@@ -1,0 +1,4 @@
+# Dependencias directas de ejecución, verificadas con Python 3.14.
+fastapi==0.163.1
+pydantic==2.14.3
+uvicorn==0.54.0
