@@ -2,10 +2,9 @@
 
 Fecha: 19/11/2026. Responsable de consolidación: Daniel Casas.
 Origen: decisiones del responsable del proyecto tras revisar las ramas de Álvaro y Enyelbert.
-**Estado: acuerdos de diseño; implementación y pruebas de integración pendientes.**
-Este documento prevalece sobre los campos contradictorios de `contrato-api.md` v0.1 y
-`docs/api/contrato-am2.md` de la rama `Alvaro` hasta publicar un contrato ejecutable 0.2.
-La API actual todavía usa el esquema 0.1; no declarar esta versión implementada.
+**Estado: backend 0.2 implementado y probado; integración con motor e interfaz pendiente.**
+El [contrato vigente](contrato-api.md) y [OpenAPI](openapi.json) reflejan el backend.
+La rama `Alvaro` mantiene otro contrato que aún debe adaptarse.
 
 ## Identidad y mediciones
 
@@ -41,9 +40,8 @@ ambas etiquetadas. Ninguna determina por sí sola el nivel de seguridad.
 
 El servidor debe exigir `observedAt` con zona horaria, guardar `createdAt` con su propio
 reloj y señalar o rechazar mediciones futuras/incoherentes según una tolerancia documentada.
-Nunca reemplaza silenciosamente la hora declarada por la hora de recepción. La política
-exacta de tolerancia y tratamiento de importaciones históricas se documentará antes de
-habilitar ingestión `detected`.
+Nunca reemplaza silenciosamente la hora declarada por la hora de recepción. Se rechaza
+una fecha más de cinco minutos futura y una observación `detected` de más de 24 horas.
 
 ## Permisos separados
 
@@ -61,8 +59,7 @@ en Git ni se presenta la declaración del operador como identidad verificada.
 
 ## Contrato único
 
-La línea base es el contrato del backend en este repositorio. Daniel lo actualizará a
-versión 0.2 y publicará OpenAPI antes de pedir revisión de integración. La interfaz de
+La línea base es el contrato 0.2 del backend en este repositorio. La interfaz de
 Álvaro adaptará rutas, solicitudes, respuestas y errores a ese contrato; las rutas
 `/v1/inventory` y `/v1/authorizations` de su rama no quedan adoptadas como oficiales.
 Se mantiene el prefijo `/api/v1` hasta resolver la preferencia de rutas en español y
@@ -97,8 +94,8 @@ con el equipo autorizado y la versión exacta del código.
 
 ## Trabajo técnico pendiente
 
-- Daniel: migrar esquema/API/reglas y pruebas del contrato 0.1 al 0.2; conservar datos
-  existentes mediante migración explícita o bloquear bases antiguas con instrucciones.
+- Daniel: esquema/API/reglas 0.2 probados; las bases antiguas se bloquean con mensaje
+  explícito. Si existen datos reales 0.1, requieren respaldo y mapeo manual antes de migrar.
 - Enyelbert: completar autorizador, vigencia y prueba de compatibilidad en vivo del
   permiso local; acordar revocación y salida conforme al contrato 0.2.
 - Álvaro: retirar la referencia a un script ausente y adaptar `api.js` al contrato único;

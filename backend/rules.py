@@ -3,7 +3,7 @@
 import re
 
 
-RULES_VERSION = "1.0.0"
+RULES_VERSION = "2.0.0"
 LIMITATIONS = [
     "Evalúa únicamente los metadatos suministrados; no verifica su origen ni realiza captura inalámbrica.",
     "No mide fortaleza de contraseña ni garantiza ausencia de vulnerabilidades o suplantación.",
@@ -16,7 +16,7 @@ def normalize(value):
 
 
 def evaluate(network):
-    protocol = normalize(network.get("protocol"))
+    protocol = normalize(network.get("securityProtocol"))
     cipher = normalize(network.get("cipher"))
     cipher_tokens = set(re.split(r"[^A-Z0-9]+", cipher))
 

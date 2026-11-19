@@ -38,8 +38,32 @@ def require_row(connection, table, identity):
     return dict(row)
 
 
+def latest_observation(connection, asset_id):
+    row = connection.execute(
+        "SELECT * FROM observations WHERE assetId = ? ORDER BY observedAt DESC, createdAt DESC, id DESC LIMIT 1",
+        (asset_id,),
+    ).fetchone()
+    if row is None:
+        fail(404, "not_found", "No hay medición para ese radio.")
+    return dict(row)
+
+
+def public_observation(row):
+    return {key: value for key, value in row.items() if key not in {"id", "passiveAuthorizationId"}}
+
+
+def valid_authorization(connection, authorization_id, asset_id, scope, now):
+    row = connection.execute("SELECT * FROM authorizations WHERE id = ?", (authorization_id,)).fetchone()
+    if (row is None or row["assetId"] != asset_id or row["scope"] != scope
+            or row["revokedAt"] is not None or datetime.fromisoformat(row["expiresAt"]) <= now
+            or datetime.fromisoformat(row["grantedAt"]) > now):
+        fail(403, "authorization_invalid", "El permiso no es válido para este radio u operación.")
+    return dict(row)
+
+
 def read_audit(row):
     record = dict(row)
+    record.pop("observationId", None)
     for field in ("networkSnapshot", "result"):
         record[field] = json.loads(record[field])
     return record
@@ -51,8 +75,8 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
         raise RuntimeError("Configura WIFIAUDIT_API_TOKEN con al menos 32 caracteres aleatorios.")
     db_path = db_path or os.getenv("WIFIAUDIT_DB_PATH") or Path(__file__).resolve().parents[1] / "data" / "wifiaudit.db"
     database = Database(db_path)
-    app = FastAPI(title="WiFiAudit · API local", version="0.1.0", responses={
-        code: {"model": ErrorResponse} for code in (401, 403, 404, 422, 500, 503)
+    app = FastAPI(title="WiFiAudit · API local", version="0.2.0", responses={
+        code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 500, 503)
     })
     bearer = HTTPBearer(auto_error=False)
 
@@ -92,39 +116,66 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.1.0"}
+        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.2.0"}
 
     dependencies = [Depends(authenticate)]
     prefix = "/api/v1"
 
     @app.post(prefix + "/networks", response_model=Network, status_code=201, dependencies=dependencies)
     def create_network(body: NetworkInput):
-        record = {**body.model_dump(), "id": str(uuid4()), "createdAt": clock().isoformat()}
+        now = clock()
+        if body.observedAt > now + timedelta(minutes=5):
+            fail(422, "invalid_observed_at", "La medición tiene una fecha futura incoherente.")
+        if body.source == "detected" and now - body.observedAt > timedelta(hours=24):
+            fail(422, "invalid_observed_at", "La medición detectada es demasiado antigua.")
+        record = body.model_dump(mode="json")
+        record["observedAt"] = body.observedAt.isoformat()
+        authorization_id = record.pop("passiveAuthorizationId")
+        record.update(id=str(uuid4()), createdAt=now.isoformat())
         with database.connect(write=True) as connection:
-            insert(connection, "networks", record)
-        return record
+            if body.source == "detected":
+                valid_authorization(connection, authorization_id, body.assetId, "passiveDiscovery", now)
+            asset = connection.execute("SELECT ssid FROM assets WHERE assetId = ?", (body.assetId,)).fetchone()
+            if asset and asset["ssid"] != body.ssid:
+                fail(409, "asset_identity_conflict", "El radio tiene otro SSID registrado; requiere revisión.")
+            if not asset:
+                insert(connection, "assets", {"assetId": body.assetId, "ssid": body.ssid})
+            insert(connection, "observations", record)
+        return public_observation(record)
 
     @app.get(prefix + "/networks", response_model=NetworkPage, dependencies=dependencies)
     def list_networks(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
         with database.connect() as connection:
-            rows = connection.execute(
-                "SELECT * FROM networks ORDER BY createdAt, id LIMIT ? OFFSET ?", (limit, offset)
+            assets = connection.execute(
+                "SELECT assetId FROM assets ORDER BY assetId LIMIT ? OFFSET ?", (limit, offset)
             ).fetchall()
-        return {"items": [dict(row) for row in rows], "limit": limit, "offset": offset}
+            rows = [latest_observation(connection, row["assetId"]) for row in assets]
+        return {"items": [public_observation(row) for row in rows], "limit": limit, "offset": offset}
 
     @app.get(prefix + "/networks/{identity}", response_model=Network, dependencies=dependencies)
     def get_network(identity: str):
         with database.connect() as connection:
-            return require_row(connection, "networks", identity)
+            return public_observation(latest_observation(connection, identity))
 
-    @app.post(prefix + "/networks/{identity}/authorizations", response_model=Authorization,
+    @app.get(prefix + "/networks/{identity}/observations", response_model=NetworkPage, dependencies=dependencies)
+    def list_observations(identity: str, limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+        with database.connect() as connection:
+            latest_observation(connection, identity)
+            rows = connection.execute(
+                "SELECT * FROM observations WHERE assetId = ? ORDER BY observedAt DESC, createdAt DESC, id DESC LIMIT ? OFFSET ?",
+                (identity, limit, offset),
+            ).fetchall()
+        return {"items": [public_observation(dict(row)) for row in rows], "limit": limit, "offset": offset}
+
+    @app.post(prefix + "/authorizations", response_model=Authorization,
               status_code=201, dependencies=dependencies)
-    def authorize(identity: str, body: AuthorizationInput):
+    def authorize(body: AuthorizationInput):
         with database.connect(write=True) as connection:
-            require_row(connection, "networks", identity)
+            if body.scope == "configurationAssessment":
+                latest_observation(connection, body.assetId)
             now = clock()
             record = {
-                "id": str(uuid4()), "networkId": identity, "actorName": body.actorName,
+                "id": str(uuid4()), "assetId": body.assetId, "actorName": body.actorName,
                 "scope": body.scope, "grantedAt": now.isoformat(),
                 "expiresAt": (now + timedelta(minutes=body.validForMinutes)).isoformat(),
                 "revokedAt": None,
@@ -146,41 +197,36 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
     @app.post(prefix + "/audits", response_model=Audit, status_code=201, dependencies=dependencies)
     def create_audit(body: AuditInput):
         with database.connect(write=True) as connection:
-            network = require_row(connection, "networks", body.networkId)
-            auth = connection.execute("SELECT * FROM authorizations WHERE id = ?",
-                                      (body.authorizationId,)).fetchone()
+            network = latest_observation(connection, body.assetId)
             now = clock()
-            if (auth is None or auth["networkId"] != body.networkId
-                    or auth["scope"] != body.operation or auth["revokedAt"] is not None
-                    or datetime.fromisoformat(auth["expiresAt"]) <= now
-                    or datetime.fromisoformat(auth["grantedAt"]) > now):
-                fail(403, "authorization_invalid", "El permiso no es válido para esta red u operación.")
+            valid_authorization(connection, body.authorizationId, body.assetId, body.operation, now)
             start = perf_counter()
             result = Evaluation.model_validate(evaluator(network)).model_dump()
             record = {
-                "id": str(uuid4()), "networkId": body.networkId,
+                "id": str(uuid4()), "assetId": body.assetId,
                 "authorizationId": body.authorizationId, "operation": body.operation,
                 "status": "completed", "startedAt": now.isoformat(),
                 "finishedAt": clock().isoformat(), "durationMs": round((perf_counter() - start) * 1000, 3),
-                "networkSnapshot": network, "result": result,
+                "networkSnapshot": public_observation(network), "result": result,
             }
-            stored = {**record, "networkSnapshot": json.dumps(network), "result": json.dumps(result)}
+            stored = {**record, "observationId": network["id"],
+                      "networkSnapshot": json.dumps(record["networkSnapshot"]), "result": json.dumps(result)}
             insert(connection, "audits", stored)
         return record
 
     @app.get(prefix + "/audits", response_model=AuditPage, dependencies=dependencies)
-    def list_audits(networkId: str | None = None, limit: int = Query(50, ge=1, le=100),
+    def list_audits(assetId: str | None = None, limit: int = Query(50, ge=1, le=100),
                     offset: int = Query(0, ge=0)):
         with database.connect() as connection:
-            if networkId is None:
+            if assetId is None:
                 rows = connection.execute(
                     "SELECT * FROM audits ORDER BY startedAt DESC, id LIMIT ? OFFSET ?", (limit, offset)
                 ).fetchall()
             else:
-                require_row(connection, "networks", networkId)
+                latest_observation(connection, assetId)
                 rows = connection.execute(
-                    "SELECT * FROM audits WHERE networkId = ? ORDER BY startedAt DESC, id LIMIT ? OFFSET ?",
-                    (networkId, limit, offset),
+                    "SELECT * FROM audits WHERE assetId = ? ORDER BY startedAt DESC, id LIMIT ? OFFSET ?",
+                    (assetId, limit, offset),
                 ).fetchall()
         return {"items": [read_audit(row) for row in rows], "limit": limit, "offset": offset}
 

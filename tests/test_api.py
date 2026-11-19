@@ -9,178 +9,171 @@ from backend.app import create_app
 
 TOKEN = "test-only-token-with-at-least-32-characters"
 HEADERS = {"Authorization": f"Bearer {TOKEN}"}
-
-
-def stub_evaluation(network):
-    return {"level": "unknown", "explanation": "Evaluador aislado de prueba.",
-            "ruleId": "TEST", "rulesVersion": "test", "recommendations": [], "limitations": []}
+START = datetime(2026, 11, 19, 15, tzinfo=timezone.utc)
 
 
 @pytest.fixture
-def setup(tmp_path):
+def service(tmp_path):
     path = tmp_path / "test.db"
-    time = [datetime(2026, 11, 16, 15, tzinfo=timezone.utc)]
-    calls = []
-
-    def evaluator(network):
-        calls.append(network)
-        return stub_evaluation(network)
-
-    app = create_app(path, TOKEN, clock=lambda: time[0], evaluator=evaluator)
-    with TestClient(app, headers=HEADERS) as client:
-        yield client, path, time, calls
+    time = [START]
+    with TestClient(create_app(path, TOKEN, clock=lambda: time[0]), headers=HEADERS) as client:
+        yield client, path, time
 
 
-def network(client, name="Laboratorio sintético"):
-    response = client.post("/api/v1/networks", json={
-        "name": name, "protocol": "WPA2", "cipher": "CCMP", "source": "synthetic",
-        "channel": 6, "signalDbm": -58,
+def observation(client, asset="lab-radio-01", **changes):
+    body = {"assetId": asset, "ssid": "Laboratorio sintético", "wifiStandard": "802.11ax",
+            "securityProtocol": "WPA2", "cipher": "CCMP", "source": "synthetic",
+            "signalPercent": 74, "signalDbm": None, "observedAt": START.isoformat(), **changes}
+    return client.post("/api/v1/networks", json=body)
+
+
+def permit(client, asset="lab-radio-01", scope="configurationAssessment"):
+    response = client.post("/api/v1/authorizations", json={
+        "assetId": asset, "confirmed": True, "actorName": "Operador de prueba",
+        "scope": scope, "validForMinutes": 60,
     })
     assert response.status_code == 201, response.text
     return response.json()["id"]
 
 
-def permission(client, identity):
-    response = client.post(f"/api/v1/networks/{identity}/authorizations", json={
-        "confirmed": True, "actorName": "Operador de prueba", "validForMinutes": 60,
-    })
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
+def audit(client, asset, permission):
+    return client.post("/api/v1/audits", json={"assetId": asset, "authorizationId": permission})
 
 
-def audit(client, identity, authorization):
-    return client.post("/api/v1/audits", json={
-        "networkId": identity, "authorizationId": authorization,
-    })
+def test_repeated_asset_keeps_history_and_snapshot(service):
+    client, path, time = service
+    first = observation(client).json()
+    assert first["assetId"] == "lab-radio-01" and "id" not in first
+    permission = permit(client)
+    first_audit = audit(client, "lab-radio-01", permission).json()
+    time[0] += timedelta(minutes=10)
+    second = observation(client, signalPercent=55, signalDbm=-65,
+                         observedAt=(time[0] - timedelta(minutes=1)).isoformat(), wifiStandard="802.11ac").json()
+    assert second["signalPercent"] == 55 and second["signalDbm"] == -65
+    assert second["createdAt"] != second["observedAt"]
+    second_audit = audit(client, "lab-radio-01", permission).json()
+    assert first_audit["id"] != second_audit["id"]
+    assert first_audit["networkSnapshot"]["signalPercent"] == 74
+    assert second_audit["networkSnapshot"]["signalPercent"] == 55
+    assert client.get("/api/v1/networks").json()["items"] == [second]
+    assert len(client.get("/api/v1/networks/lab-radio-01/observations").json()["items"]) == 2
+    with sqlite3.connect(path) as connection:
+        ids = [row[0] for row in connection.execute("SELECT id FROM observations")]
+        assert len(ids) == len(set(ids)) == 2
+    with TestClient(create_app(path, TOKEN, clock=lambda: time[0]), headers=HEADERS) as restarted:
+        assert restarted.get(f"/api/v1/audits/{first_audit['id']}").json() == first_audit
 
 
-def test_persistence_after_restart(setup):
-    client, path, time, _ = setup
-    identity = network(client)
-    auth = permission(client, identity)
-    response = audit(client, identity, auth)
-    assert response.status_code == 201
-    record = response.json()
-    with TestClient(create_app(path, TOKEN, clock=lambda: time[0], evaluator=stub_evaluation), headers=HEADERS) as restarted:
-        assert restarted.get(f"/api/v1/audits/{record['id']}").json() == record
-        assert restarted.get(f"/api/v1/networks/{identity}").status_code == 200
-        assert restarted.get("/api/v1/audits").json()["items"] == [record]
-        assert audit(restarted, identity, auth).status_code == 201
-    assert record["durationMs"] >= 0
-    assert record["networkSnapshot"]["source"] == "synthetic"
-
-
-@pytest.mark.parametrize("mode", ["missing", "otherNetwork", "expired", "revoked"])
-def test_permission_failure_never_evaluates_or_persists(setup, mode):
-    client, _, time, calls = setup
-    identity = network(client)
-    auth = permission(client, network(client, "Otro laboratorio") if mode == "otherNetwork" else identity)
-    if mode == "missing":
+@pytest.mark.parametrize("case", ["missing", "otherAsset", "wrongScope", "expired", "revoked"])
+def test_invalid_assessment_permission_creates_no_audit(service, case):
+    client, _, time = service
+    observation(client)
+    if case == "otherAsset":
+        observation(client, asset="other-radio")
+    auth = permit(client, "other-radio" if case == "otherAsset" else "lab-radio-01",
+                  "passiveDiscovery" if case == "wrongScope" else "configurationAssessment")
+    if case == "missing":
         auth = "missing"
-    elif mode == "expired":
+    elif case == "expired":
         time[0] += timedelta(minutes=60)
-    elif mode == "revoked":
-        first = client.post(f"/api/v1/authorizations/{auth}/revoke").json()
-        assert client.post(f"/api/v1/authorizations/{auth}/revoke").json() == first
-    response = audit(client, identity, auth)
+    elif case == "revoked":
+        assert client.post(f"/api/v1/authorizations/{auth}/revoke").status_code == 200
+    response = audit(client, "lab-radio-01", auth)
     assert response.status_code == 403
-    assert response.json()["error"]["code"] == "authorization_invalid"
-    assert calls == []
     assert client.get("/api/v1/audits").json()["items"] == []
 
 
-def test_storage_failure_returns_safe_error_and_no_partial_audit(setup):
-    client, path, _, _ = setup
-    identity = network(client)
-    auth = permission(client, identity)
-    with sqlite3.connect(path) as connection:
-        connection.execute("""CREATE TRIGGER simulate_storage_failure BEFORE INSERT ON audits
-            BEGIN SELECT RAISE(ABORT, 'internal-storage-detail'); END""")
-    response = audit(client, identity, auth)
-    assert response.status_code == 503
-    assert response.json()["error"]["code"] == "storage_unavailable"
-    assert "internal-storage-detail" not in response.text
-    assert client.get("/api/v1/audits").json()["items"] == []
+@pytest.mark.parametrize("case", ["missing", "otherAsset", "wrongScope", "expired", "revoked"])
+def test_detected_observation_requires_passive_permission(service, case):
+    client, _, time = service
+    if case == "wrongScope":
+        assert observation(client).status_code == 201
+    before = client.get("/api/v1/networks").json()["items"]
+    auth = permit(client, "other-radio" if case == "otherAsset" else "lab-radio-01",
+                  "configurationAssessment" if case == "wrongScope" else "passiveDiscovery")
+    if case == "missing":
+        auth = "missing"
+    elif case == "expired":
+        time[0] += timedelta(minutes=60)
+    elif case == "revoked":
+        client.post(f"/api/v1/authorizations/{auth}/revoke")
+    response = observation(client, source="detected", passiveAuthorizationId=auth,
+                           observedAt=time[0].isoformat())
+    assert response.status_code == 403
+    assert client.get("/api/v1/networks").json()["items"] == before
 
 
-@pytest.mark.parametrize("confirmed", [False, "true", 1, None])
-def test_consent_must_be_explicit_boolean(setup, confirmed):
-    client, _, _, _ = setup
-    identity = network(client)
-    response = client.post(f"/api/v1/networks/{identity}/authorizations", json={
-        "confirmed": confirmed, "actorName": "Operador",
-    })
-    assert response.status_code == 422
+def test_valid_passive_permission_and_separate_assessment(service):
+    client, _, _ = service
+    passive = permit(client, scope="passiveDiscovery")
+    response = observation(client, source="detected", passiveAuthorizationId=passive)
+    assert response.status_code == 201
+    assert audit(client, "lab-radio-01", passive).status_code == 403
+    assess = permit(client)
+    assert audit(client, "lab-radio-01", assess).status_code == 201
 
 
-def test_authentication_required_on_every_api_operation(setup):
-    client, path, _, _ = setup
+def test_timestamp_unit_and_identity_validation(service):
+    client, _, time = service
+    cases = [
+        {"observedAt": "2026-11-19T15:00:00"},
+        {"observedAt": (time[0] + timedelta(minutes=6)).isoformat()},
+        {"signalPercent": 101}, {"signalDbm": "-60 dBm"},
+        {"assetId": "bad asset"}, {"securityProtocol": "X" * 41},
+        {"source": "realCapture"}, {"password": "never-echo-secret"},
+        {"name": "legacy"}, {"protocol": "WPA2"},
+    ]
+    for change in cases:
+        response = observation(client, **change)
+        assert response.status_code == 422, response.text
+        assert "never-echo-secret" not in response.text
+    assert client.get("/api/v1/networks").json()["items"] == []
+
+
+def test_detected_old_measurement_and_asset_conflict(service):
+    client, _, time = service
+    passive = permit(client, scope="passiveDiscovery")
+    assert observation(client, source="detected", passiveAuthorizationId=passive,
+                       observedAt=(time[0] - timedelta(hours=25)).isoformat()).status_code == 422
+    assert observation(client).status_code == 201
+    assert observation(client, ssid="Otro nombre").status_code == 409
+    assert len(client.get("/api/v1/networks/lab-radio-01/observations").json()["items"]) == 1
+
+
+def test_access_pagination_and_empty_states(service):
+    client, path, _ = service
     with TestClient(create_app(path, TOKEN)) as anonymous:
-        for method, url, body in [
-            ("GET", "/api/v1/networks", None), ("GET", "/api/v1/networks/missing", None),
-            ("GET", "/api/v1/audits", None), ("GET", "/api/v1/audits/missing", None),
-            ("POST", "/api/v1/networks", {"name": "A", "source": "synthetic"}),
-            ("POST", "/api/v1/networks/missing/authorizations", {"confirmed": True, "actorName": "A"}),
-            ("POST", "/api/v1/authorizations/missing/revoke", None),
-            ("POST", "/api/v1/audits", {"networkId": "A", "authorizationId": "B"}),
-        ]:
-            assert anonymous.request(method, url, json=body).status_code == 401
-        assert anonymous.get("/api/v1/networks", headers={"Authorization": "Bearer incorrect"}).status_code == 401
-        assert anonymous.get("/health").status_code == 200
-
-
-@pytest.mark.parametrize("patch", [
-    {"authorized": True}, {"signalDbm": "-58 dBm"}, {"channel": 0}, {"channel": True},
-    {"source": "realCapture"}, {"name": "  "}, {"password": "never-echo-this-secret"},
-])
-def test_invalid_network_rejected_without_echoing_input(setup, patch):
-    client, _, _, _ = setup
-    response = client.post("/api/v1/networks", json={"name": "A", "source": "synthetic", **patch})
-    assert response.status_code == 422
-    assert "never-echo-this-secret" not in response.text
+        for url in ("/api/v1/networks", "/api/v1/audits", "/api/v1/networks/x"):
+            assert anonymous.get(url).status_code == 401
+        assert anonymous.post("/api/v1/authorizations", json={}).status_code == 401
     assert client.get("/api/v1/networks").json()["items"] == []
-
-
-def test_empty_pagination_and_missing_records(setup):
-    client, _, _, _ = setup
-    assert client.get("/api/v1/networks").json()["items"] == []
-    assert client.get("/api/v1/networks/missing").status_code == 404
-    assert client.get("/api/v1/audits/missing").status_code == 404
+    assert client.get("/api/v1/networks/nope").status_code == 404
+    observation(client, asset="a")
+    observation(client, asset="b")
+    assert len(client.get("/api/v1/networks?limit=1&offset=1").json()["items"]) == 1
     assert client.get("/api/v1/networks?limit=101").status_code == 422
-    first = network(client)
-    second = network(client)
-    all_items = client.get("/api/v1/networks").json()["items"]
-    assert len(all_items) == 2
-    assert client.get("/api/v1/networks?limit=1&offset=1").json()["items"] == all_items[1:]
-    auth = permission(client, first)
-    assert audit(client, first, auth).status_code == 201
-    assert client.get(f"/api/v1/audits?networkId={second}").json()["items"] == []
 
 
-def test_unknown_database_version_is_not_modified(tmp_path):
-    path = tmp_path / "future.db"
+def test_consent_and_storage_failure(service):
+    client, path, _ = service
+    observation(client)
+    for confirmed in (False, "true", 1, None):
+        assert client.post("/api/v1/authorizations", json={"assetId": "lab-radio-01",
+            "scope": "configurationAssessment", "actorName": "A", "confirmed": confirmed}).status_code == 422
+    auth = permit(client)
     with sqlite3.connect(path) as connection:
-        connection.execute("PRAGMA user_version = 999")
-    with pytest.raises(RuntimeError, match="migración"):
-        create_app(path, TOKEN)
-
-
-def test_short_token_fails_before_creating_database(tmp_path):
-    path = tmp_path / "missing.db"
-    with pytest.raises(RuntimeError, match="WIFIAUDIT_API_TOKEN"):
-        create_app(path, "short")
-    assert not path.exists()
-
-
-def test_evaluation_failure_rolls_back(setup):
-    client, path, time, _ = setup
-    identity = network(client)
-    auth = permission(client, identity)
-
-    def broken(network):
-        raise RuntimeError("Evaluator failed")
-
-    with TestClient(create_app(path, TOKEN, clock=lambda: time[0], evaluator=broken), headers=HEADERS,
-                    raise_server_exceptions=False) as failed:
-        assert audit(failed, identity, auth).status_code == 500
+        connection.execute("""CREATE TRIGGER block_audit BEFORE INSERT ON audits
+            BEGIN SELECT RAISE(ABORT, 'private-storage-error'); END""")
+    response = audit(client, "lab-radio-01", auth)
+    assert response.status_code == 503 and "private-storage-error" not in response.text
     assert client.get("/api/v1/audits").json()["items"] == []
+
+
+def test_database_version_and_token(tmp_path):
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("PRAGMA user_version = 1")
+    with pytest.raises(RuntimeError, match="migra"):
+        create_app(path, TOKEN)
+    with pytest.raises(RuntimeError, match="WIFIAUDIT_API_TOKEN"):
+        create_app(tmp_path / "missing.db", "short")

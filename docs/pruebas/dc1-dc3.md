@@ -1,53 +1,22 @@
-# Verificación de DC1, DC2 y DC3
+# Verificación del contrato DC1–DC3, versión 0.2
 
-Fecha: 16/11/2026. Entorno comprobado: Windows, Python 3.14.6, dependencias fijadas
-en `requirements*.txt` y `constraints.txt`. Rama: `feat/backendDc1Dc3`.
+19/11/2026 · rama `feat/backendDc1Dc3` · Python 3.14.
 
-## Resultado ejecutado
+Ejecutar desde la raíz con `python -m pytest -q` usando `.venv`.
+La suite local de esta versión aprobó **33 pruebas**. Incluye:
 
-**46 pruebas aprobadas**, sin fallos. Comando:
+- Dos mediciones con el mismo `assetId`, IDs internos distintos y snapshot histórico.
+- Permiso de evaluación ausente, de otro radio, de otro alcance, vencido o revocado.
+- Permiso `passiveDiscovery` válido para ingestión `detected` y rechazo de los cinco casos negativos.
+- `signalPercent` y `signalDbm` sin conversión, valores faltantes y límites.
+- Fechas con zona, futuro incoherente y dato detectado antiguo.
+- Rechazo de un mismo `assetId` con otro SSID y de campos legados/extra.
+- Clasificación basada en `securityProtocol`; `wifiStandard` no altera el resultado.
+- Acceso por token, lista vacía, paginación, rollback de escritura, reinicio y OpenAPI actual.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
+El ejemplo `python -m scripts.demo_backend` registra una observación sintética,
+comprueba rechazo 403, crea permiso de evaluación y recupera el resultado tras reinicio.
+El workflow de GitHub ejecuta pytest en cada push y PR. Esta verificación acredita el
+backend; no acredita el motor en vivo, interfaz integrada ni revisión humana.
 
-- `tests/test_api.py`: 22 casos, incluyendo persistencia al recrear la aplicación,
-  acceso por token, permiso de otra red, vencimiento, revocación, entradas inválidas,
-  filtro/paginación y reversión ante fallo de evaluación o escritura.
-- `tests/test_rules.py`: 23 casos, incluyendo 21 combinaciones de protocolo/cifrado,
-  recorrido API con reglas reales, historial sin recálculo y operaciones no implementadas.
-- `tests/test_contract.py`: 1 caso, verifica que OpenAPI publicado coincide con el código
-  y que declara autenticación y el formato personalizado de errores.
-
-Aviso no bloqueante del entorno: Starlette indica que su compatibilidad de pruebas con
-`httpx` está deprecada y propone `httpx2`. No produjo fallos. La migración del cliente
-de pruebas queda como mantenimiento; las versiones verificadas están fijadas.
-
-El sandbox de Windows bloqueó el socket interno del bucle de eventos de Python.
-Las pruebas se ejecutaron fuera de ese aislamiento; no se dejó un servidor escuchando.
-
-## Demostración ejecutada
-
-```powershell
-.\.venv\Scripts\python.exe -m scripts.demo_backend --output docs/ejemplos/recorrido-api.json
-.\.venv\Scripts\python.exe -m scripts.export_openapi
-```
-
-El [JSON de ejemplo](../ejemplos/recorrido-api.json) contiene únicamente datos sintéticos:
-red, rechazo 403 sin permiso, autorización, resultado versionado y comprobación
-`sameResultAfterRestart: true`. El token no forma parte del archivo.
-La base usada era temporal; los identificadores del ejemplo no corresponden a la base del usuario.
-
-## Estado por tarea
-
-| Tarea | Preparado | Pendiente para cerrar |
-| --- | --- | --- |
-| DC1 | Contrato, OpenAPI, modelo, estructura y CI | Acuerdo con Álvaro/Enyelbert y revisión del PR |
-| DC2 | Persistencia y validación de permiso en servidor | Revisión de Enyelbert; integración con UI/motor |
-| DC3 | Reglas, fundamentos, pruebas y resultados explicados | Revisión de Enyelbert y verificación de observaciones de EP3 |
-
-El workflow `.github/workflows/backend.yml` ejecuta pytest en pushes y PR.
-Este reporte acredita ejecución local; no supone por sí mismo que GitHub Actions haya pasado.
-No se marcaron tareas como aceptadas en el portal ni se modificaron fechas.
-No se probó hardware, captura, diccionario, UI integrada ni cumplimiento de los 15 RF.
-El hito de inventario integrado requiere una demostración conjunta pendiente.
+La suite emite un aviso de deprecación del TestClient con httpx, sin fallos.

@@ -6,27 +6,34 @@ import sqlite3
 
 
 SCHEMA = """
-CREATE TABLE networks (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, channel INTEGER, signalDbm REAL,
-    protocol TEXT, cipher TEXT, authentication TEXT, source TEXT NOT NULL,
-    note TEXT NOT NULL, createdAt TEXT NOT NULL
+CREATE TABLE assets (
+    assetId TEXT PRIMARY KEY, ssid TEXT NOT NULL
 );
+CREATE TABLE observations (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    ssid TEXT NOT NULL, channel INTEGER, signalPercent INTEGER, signalDbm REAL,
+    wifiStandard TEXT, securityProtocol TEXT, cipher TEXT, authentication TEXT,
+    observedAt TEXT NOT NULL, createdAt TEXT NOT NULL, source TEXT NOT NULL,
+    note TEXT NOT NULL
+);
+CREATE INDEX observations_asset_date ON observations(assetId, observedAt DESC, createdAt DESC);
 CREATE TABLE authorizations (
-    id TEXT PRIMARY KEY, networkId TEXT NOT NULL REFERENCES networks(id),
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL,
     actorName TEXT NOT NULL, scope TEXT NOT NULL, grantedAt TEXT NOT NULL,
     expiresAt TEXT NOT NULL, revokedAt TEXT,
-    UNIQUE(id, networkId)
+    UNIQUE(id, assetId)
 );
 CREATE TABLE audits (
-    id TEXT PRIMARY KEY, networkId TEXT NOT NULL REFERENCES networks(id),
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    observationId TEXT NOT NULL REFERENCES observations(id),
     authorizationId TEXT NOT NULL, operation TEXT NOT NULL,
     status TEXT NOT NULL CHECK(status = 'completed'),
     startedAt TEXT NOT NULL, finishedAt TEXT NOT NULL, durationMs REAL NOT NULL,
     networkSnapshot TEXT NOT NULL, result TEXT NOT NULL,
-    FOREIGN KEY(authorizationId, networkId) REFERENCES authorizations(id, networkId)
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
 );
-CREATE INDEX audits_network_date ON audits(networkId, startedAt);
-PRAGMA user_version = 1;
+CREATE INDEX audits_asset_date ON audits(assetId, startedAt);
+PRAGMA user_version = 2;
 """
 
 
@@ -38,8 +45,8 @@ class Database:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-            elif version != 1:
-                raise RuntimeError("Versión SQLite no compatible; se requiere una migración.")
+            elif version != 2:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 2.")
 
     @contextmanager
     def connect(self, write=False):

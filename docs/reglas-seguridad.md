@@ -1,11 +1,13 @@
 # DC3 · Reglas explicables de configuración
 
-Versión de reglas **1.0.0**, preparada el 16/11/2026. Autor: Daniel Casas;
+Versión de reglas **2.0.0**, actualizada el 19/11/2026. Autor: Daniel Casas;
 revisión de Enyelbert pendiente. Implementación: `backend/rules.py`.
 
 Esta es una política conservadora del proyecto para interpretar metadatos declarados.
 No es una certificación, escáner de vulnerabilidades ni prueba de contraseñas.
 La selección de niveles es una decisión del proyecto fundamentada en las referencias siguientes.
+Las reglas leen `securityProtocol`, nunca `wifiStandard`; un estándar de radio no
+prueba la protección de la red.
 
 ## Orden de reglas
 

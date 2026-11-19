@@ -10,10 +10,13 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 
 ## Estado
 
-Al 16/11/2026, esta rama prepara **DC1, DC2 y DC3 para revisión**: contrato API,
+Al 19/11/2026, esta rama prepara **DC1, DC2 y DC3 para revisión**: contrato API 0.2,
 modelo de datos, persistencia SQLite, permisos por red y evaluación explicable.
 No están aprobadas por otro integrante. El frontend de la rama `Alvaro` y el motor
 de Enyelbert todavía no están conectados a este backend.
+La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
+de señal y fechas de medición y almacenamiento independientes. Los permisos de
+descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
 
 La evaluación usa metadatos manuales o sintéticos. No realiza capturas ni pruebas de
 contraseñas. `completed` significa evaluación terminada, no red segura.
@@ -56,6 +59,8 @@ El servidor se detiene con `Ctrl+C`. Regenerar el token no borra los datos.
 La documentación interactiva está en `http://127.0.0.1:8000/docs`; Authorize permite
 introducir el token para probar rutas de datos. `/health` y el esquema no requieren token.
 La base persiste en `data/wifiaudit.db`; puede cambiarse con `WIFIAUDIT_DB_PATH`.
+Una base creada con el esquema 0.1 se bloquea; respáldala y acuerda una migración
+explícita antes de reutilizar datos reales. Para ejemplos prescindibles usa una base nueva.
 No publicar esta API local en Vercel ni exponerla en una interfaz pública.
 
 ## Documentación de entrega

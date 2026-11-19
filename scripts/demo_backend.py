@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
+from datetime import datetime, timezone
 
 from fastapi.testclient import TestClient
 
@@ -21,22 +22,25 @@ def run():
         headers = {"Authorization": f"Bearer {token}"}
         with TestClient(create_app(path, token), headers=headers) as client:
             network_response = client.post("/api/v1/networks", json={
-                "name": "Laboratorio sintético DC3", "protocol": "WPA2", "cipher": "CCMP",
-                "authentication": "PSK", "channel": 6, "signalDbm": -58, "source": "synthetic",
+                "assetId": "lab-radio-demo", "ssid": "Laboratorio sintético DC3",
+                "wifiStandard": "802.11ax", "securityProtocol": "WPA2", "cipher": "CCMP",
+                "authentication": "PSK", "channel": 6, "signalPercent": 74,
+                "signalDbm": None, "observedAt": datetime.now(timezone.utc).isoformat(), "source": "synthetic",
             })
             assert network_response.status_code == 201
             network = network_response.json()
             rejected = client.post("/api/v1/audits", json={
-                "networkId": network["id"], "authorizationId": "inexistente",
+                "assetId": network["assetId"], "authorizationId": "inexistente",
             })
             assert rejected.status_code == 403
-            auth_response = client.post(f"/api/v1/networks/{network['id']}/authorizations", json={
+            auth_response = client.post("/api/v1/authorizations", json={
+                "assetId": network["assetId"], "scope": "configurationAssessment",
                 "confirmed": True, "actorName": "Operador de demostración",
             })
             assert auth_response.status_code == 201
             auth = auth_response.json()
             response = client.post("/api/v1/audits", json={
-                "networkId": network["id"], "authorizationId": auth["id"],
+                "assetId": network["assetId"], "authorizationId": auth["id"],
             })
             assert response.status_code == 201
             audit = response.json()

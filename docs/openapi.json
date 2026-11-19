@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "WiFiAudit · API local",
-    "version": "0.1.0"
+    "version": "0.2.0"
   },
   "paths": {
     "/health": {
@@ -40,6 +40,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -140,6 +150,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -247,6 +267,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -341,6 +371,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -374,10 +414,10 @@
         }
       }
     },
-    "/api/v1/networks/{identity}/authorizations": {
-      "post": {
-        "summary": "Authorize",
-        "operationId": "authorize_api_v1_networks__identity__authorizations_post",
+    "/api/v1/networks/{identity}/observations": {
+      "get": {
+        "summary": "List Observations",
+        "operationId": "list_observations_api_v1_networks__identity__observations_get",
         "security": [
           {
             "HTTPBearer": []
@@ -392,25 +432,38 @@
               "type": "string",
               "title": "Identity"
             }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AuthorizationInput"
-              }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
-        },
+        ],
         "responses": {
-          "201": {
+          "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Authorization"
+                  "$ref": "#/components/schemas/NetworkPage"
                 }
               }
             }
@@ -445,6 +498,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -476,6 +539,109 @@
             "description": "Service Unavailable"
           }
         }
+      }
+    },
+    "/api/v1/authorizations": {
+      "post": {
+        "summary": "Authorize",
+        "operationId": "authorize_api_v1_authorizations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Authorization"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/authorizations/{identity}/revoke": {
@@ -538,6 +704,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -632,6 +808,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -674,7 +860,7 @@
         ],
         "parameters": [
           {
-            "name": "networkId",
+            "name": "assetId",
             "in": "query",
             "required": false,
             "schema": {
@@ -686,7 +872,7 @@
                   "type": "null"
                 }
               ],
-              "title": "Networkid"
+              "title": "Assetid"
             }
           },
           {
@@ -753,6 +939,16 @@
               }
             },
             "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
           },
           "422": {
             "content": {
@@ -848,6 +1044,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -890,9 +1096,12 @@
             "type": "string",
             "title": "Id"
           },
-          "networkId": {
+          "assetId": {
             "type": "string",
-            "title": "Networkid"
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
           },
           "authorizationId": {
             "type": "string",
@@ -931,7 +1140,7 @@
         "type": "object",
         "required": [
           "id",
-          "networkId",
+          "assetId",
           "authorizationId",
           "operation",
           "status",
@@ -945,11 +1154,12 @@
       },
       "AuditInput": {
         "properties": {
-          "networkId": {
+          "assetId": {
             "type": "string",
             "maxLength": 80,
             "minLength": 1,
-            "title": "Networkid"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
           },
           "authorizationId": {
             "type": "string",
@@ -967,7 +1177,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "networkId",
+          "assetId",
           "authorizationId"
         ],
         "title": "AuditInput"
@@ -1005,9 +1215,12 @@
             "type": "string",
             "title": "Id"
           },
-          "networkId": {
+          "assetId": {
             "type": "string",
-            "title": "Networkid"
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
           },
           "actorName": {
             "type": "string",
@@ -1015,7 +1228,10 @@
           },
           "scope": {
             "type": "string",
-            "const": "configurationAssessment",
+            "enum": [
+              "passiveDiscovery",
+              "configurationAssessment"
+            ],
             "title": "Scope"
           },
           "grantedAt": {
@@ -1042,7 +1258,7 @@
         "type": "object",
         "required": [
           "id",
-          "networkId",
+          "assetId",
           "actorName",
           "scope",
           "grantedAt",
@@ -1053,6 +1269,13 @@
       },
       "AuthorizationInput": {
         "properties": {
+          "assetId": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
+          },
           "confirmed": {
             "type": "boolean",
             "title": "Confirmed"
@@ -1065,9 +1288,11 @@
           },
           "scope": {
             "type": "string",
-            "const": "configurationAssessment",
-            "title": "Scope",
-            "default": "configurationAssessment"
+            "enum": [
+              "passiveDiscovery",
+              "configurationAssessment"
+            ],
+            "title": "Scope"
           },
           "validForMinutes": {
             "type": "integer",
@@ -1080,8 +1305,10 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
+          "assetId",
           "confirmed",
-          "actorName"
+          "actorName",
+          "scope"
         ],
         "title": "AuthorizationInput"
       },
@@ -1184,18 +1411,21 @@
       },
       "Network": {
         "properties": {
-          "name": {
+          "assetId": {
             "type": "string",
-            "maxLength": 120,
+            "maxLength": 80,
             "minLength": 1,
-            "title": "Name"
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
+          },
+          "ssid": {
+            "type": "string",
+            "title": "Ssid"
           },
           "channel": {
             "anyOf": [
               {
-                "type": "integer",
-                "maximum": 233.0,
-                "minimum": 1.0
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -1203,12 +1433,21 @@
             ],
             "title": "Channel"
           },
+          "signalPercent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signalpercent"
+          },
           "signalDbm": {
             "anyOf": [
               {
-                "type": "number",
-                "maximum": 0.0,
-                "minimum": -150.0
+                "type": "number"
               },
               {
                 "type": "null"
@@ -1216,23 +1455,32 @@
             ],
             "title": "Signaldbm"
           },
-          "protocol": {
+          "wifiStandard": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 40
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Protocol"
+            "title": "Wifistandard"
+          },
+          "securityProtocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Securityprotocol"
           },
           "cipher": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 40
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1243,8 +1491,7 @@
           "authentication": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 40
+                "type": "string"
               },
               {
                 "type": "null"
@@ -1252,46 +1499,63 @@
             ],
             "title": "Authentication"
           },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observedat"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
           "source": {
             "type": "string",
             "enum": [
               "manual",
-              "synthetic"
+              "synthetic",
+              "detected"
             ],
             "title": "Source"
           },
           "note": {
             "type": "string",
-            "maxLength": 500,
-            "title": "Note",
-            "default": ""
-          },
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
+            "title": "Note"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
+          "assetId",
+          "ssid",
+          "channel",
+          "signalPercent",
+          "signalDbm",
+          "wifiStandard",
+          "securityProtocol",
+          "cipher",
+          "authentication",
+          "observedAt",
+          "createdAt",
           "source",
-          "id",
-          "createdAt"
+          "note"
         ],
         "title": "Network"
       },
       "NetworkInput": {
         "properties": {
-          "name": {
+          "assetId": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+            "title": "Assetid"
+          },
+          "ssid": {
             "type": "string",
             "maxLength": 120,
             "minLength": 1,
-            "title": "Name"
+            "title": "Ssid"
           },
           "channel": {
             "anyOf": [
@@ -1306,6 +1570,19 @@
             ],
             "title": "Channel"
           },
+          "signalPercent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signalpercent"
+          },
           "signalDbm": {
             "anyOf": [
               {
@@ -1319,7 +1596,7 @@
             ],
             "title": "Signaldbm"
           },
-          "protocol": {
+          "wifiStandard": {
             "anyOf": [
               {
                 "type": "string",
@@ -1329,7 +1606,19 @@
                 "type": "null"
               }
             ],
-            "title": "Protocol"
+            "title": "Wifistandard"
+          },
+          "securityProtocol": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Securityprotocol"
           },
           "cipher": {
             "anyOf": [
@@ -1355,11 +1644,17 @@
             ],
             "title": "Authentication"
           },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observedat"
+          },
           "source": {
             "type": "string",
             "enum": [
               "manual",
-              "synthetic"
+              "synthetic",
+              "detected"
             ],
             "title": "Source"
           },
@@ -1368,12 +1663,25 @@
             "maxLength": 500,
             "title": "Note",
             "default": ""
+          },
+          "passiveAuthorizationId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passiveauthorizationid"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "name",
+          "assetId",
+          "ssid",
+          "observedAt",
           "source"
         ],
         "title": "NetworkInput"
