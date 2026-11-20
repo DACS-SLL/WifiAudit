@@ -127,6 +127,28 @@ SSID 1 : LAB-ENGLISH
             with self.assertRaises(AuthorizationError):
                 load_authorization(path)
 
+    def test_accepts_utf8_bom_written_by_windows_powershell(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "authorization.json"
+            path.write_text(
+                json.dumps(
+                    {
+                        "scope": "passiveDiscovery",
+                        "confirmed": True,
+                        "authorizedNetworks": [
+                            {
+                                "assetId": "lab-ap-01",
+                                "ssid": "LABORATORIO-DEMO",
+                                "bssid": "02:11:22:33:44:55",
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8-sig",
+            )
+            authorization = load_authorization(path)
+        self.assertEqual("lab-ap-01", authorization[0].asset_id)
+
     def test_rejects_invalid_asset_id_and_json_root(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "authorization.json"

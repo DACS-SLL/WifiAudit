@@ -20,7 +20,9 @@ def _normalize_bssid(value: str) -> str:
 
 def load_authorization(path: str | Path) -> list[AuthorizedNetwork]:
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+        # utf-8-sig acepta tanto UTF-8 normal como el BOM que Windows PowerShell
+        # puede añadir con `Set-Content -Encoding utf8`.
+        payload = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     except (OSError, json.JSONDecodeError) as error:
         raise AuthorizationError("No se pudo leer el registro local de autorización.") from error
 
