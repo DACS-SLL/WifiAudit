@@ -1,6 +1,6 @@
 # DC2 · Evidencia reproducible de autorización y persistencia
 
-Fecha: 16/11/2026. Responsable: Daniel Casas. Desde el 19/11/2026, revisor: Daniel Casas (decisión pendiente).
+Fecha: 16/11/2026. Responsable y revisor: Daniel Casas. Revisión registrada en el PR #1.
 
 Pruebas: `tests/test_api.py`. Ejecutar desde la raíz:
 
@@ -30,5 +30,5 @@ El evaluador aislado de estos casos es un doble de prueba explícito, no evidenc
 DC3 agrega pruebas de reglas y el recorrido con evaluación real de metadatos.
 La prueba de reinicio recrea la aplicación y sus conexiones SQLite; no simula un corte eléctrico.
 
-Pendiente para aceptación: Daniel debe ejecutar los casos sobre el commit vigente y registrar su revisión y decisión en el PR.
+DC1–DC3 quedó aceptado para fusión según la revisión sin observaciones registrada en el PR #1.
 La integración con datos del motor EP2/EP3 y la interfaz de Álvaro sigue pendiente.

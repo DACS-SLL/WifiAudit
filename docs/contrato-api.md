@@ -1,7 +1,7 @@
 # DC1 · Contrato oficial de API 0.2
 
-Preparado por Daniel Casas el 19/11/2026. Código y OpenAPI en esta rama;
-revisión y decisión de Daniel, y adaptación de Álvaro pendientes. La [versión anterior](contrato-api-v01.md)
+Preparado por Daniel Casas el 19/11/2026 e integrado en main mediante el PR #1.
+La interfaz de Álvaro adapta AM2–AM3 a este contrato en su rama. La [versión anterior](contrato-api-v01.md)
 queda archivada para trazabilidad. Campos JSON lowerCamelCase y fechas ISO 8601 con zona.
 
 Base local: `http://127.0.0.1:8000/api/v1`. Todas las rutas de datos exigen

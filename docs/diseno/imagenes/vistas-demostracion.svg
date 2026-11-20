@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Vistas de demostración de WiFiAudit</title>
+  <desc id="desc">Diagrama de flujo normal y tres escenarios alternativos: autorización rechazada, tiempo límite y servicio no disponible.</desc>
+  <style>
+    text{font-family:Arial,sans-serif;fill:#183a35;text-anchor:middle}.title{font-size:25px;font-weight:700}.h{font-size:16px;font-weight:700}.s{font-size:13px}.box{fill:#f8fcfa;stroke:#176e5b;stroke-width:2}.warn{fill:#fff6e8;stroke:#b66b20;stroke-width:2}.stop{fill:#fff0f0;stroke:#a44040;stroke-width:2}.line{stroke:#176e5b;stroke-width:2.5;fill:none;marker-end:url(#arrow)}
+  </style>
+  <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#176e5b"/></marker></defs>
+  <text x="600" y="35" class="title">Vistas de demostración globales</text>
+  <rect x="70" y="80" width="1060" height="90" rx="12" class="box"/>
+  <text x="600" y="113" class="h">Flujo normal</text><text x="600" y="140" class="s">Inventario → Autorización → Prueba controlada → Resultados → Historial e informe</text>
+  <path d="M600 170 V205" class="line"/>
+  <path d="M260 205 H940" stroke="#176e5b" stroke-width="2.5"/>
+  <path d="M260 205 V240" class="line"/><path d="M600 205 V240" class="line"/><path d="M940 205 V240" class="line"/>
+  <rect x="80" y="245" width="360" height="180" rx="12" class="stop"/>
+  <text x="260" y="278" class="h">Autorización rechazada</text><text x="260" y="307" class="s">Autorización y Prueba bloquean</text><text x="260" y="329" class="s">la operación; Resultados selecciona</text><text x="260" y="351" class="s">un caso cancelado de demostración.</text><text x="260" y="390" class="s">No se crea una auditoría real.</text>
+  <rect x="420" y="245" width="360" height="180" rx="12" class="warn"/>
+  <text x="600" y="278" class="h">Sin evidencia / tiempo límite</text><text x="600" y="307" class="s">Prueba controlada finaliza sin evidencia</text><text x="600" y="329" class="s">válida. Resultados e Historial muestran</text><text x="600" y="351" class="s">un estado fallido, nunca exitoso.</text><text x="600" y="390" class="s">La vista conserva sus limitaciones.</text>
+  <rect x="760" y="245" width="360" height="180" rx="12" class="stop"/>
+  <text x="940" y="278" class="h">Servicio no disponible</text><text x="940" y="307" class="s">Dashboard, Inventario, Evaluación,</text><text x="940" y="329" class="s">Diccionarios, Alertas, Resultados e</text><text x="940" y="351" class="s">Historial informan indisponibilidad.</text><text x="940" y="390" class="s">No se presentan datos como actuales.</text>
+  <text x="600" y="480" class="s">Las vistas usan únicamente datos ficticios o anonimizados del laboratorio y no ejecutan pruebas de red.</text>
+</svg>

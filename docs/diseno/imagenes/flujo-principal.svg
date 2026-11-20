@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="280" viewBox="0 0 1200 280" role="img" aria-labelledby="title desc">
+  <title id="title">Flujo principal de WiFiAudit</title>
+  <desc id="desc">El usuario consulta el inventario, selecciona una red, confirma autorización, inicia una auditoría, consulta resultados e informe.</desc>
+  <defs>
+    <style>
+      .box { fill:#f7fbfa; stroke:#176e5b; stroke-width:2; rx:12; }
+      .decision { fill:#fff6e9; stroke:#b36520; stroke-width:2; }
+      .line { stroke:#176e5b; stroke-width:2.5; fill:none; marker-end:url(#arrow); }
+      text { font-family:Arial, sans-serif; fill:#183a35; text-anchor:middle; }
+      .main { font-size:16px; font-weight:700; }
+      .small { font-size:13px; }
+    </style>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#176e5b"/></marker>
+  </defs>
+  <text x="600" y="30" class="main" font-size="23">WiFiAudit · Flujo principal del usuario</text>
+  <rect x="30" y="110" width="150" height="72" class="box"/>
+  <text x="105" y="140" class="main">Inventario</text><text x="105" y="162" class="small">Ver redes disponibles</text>
+  <path d="M180 146 H225" class="line"/>
+  <rect x="230" y="110" width="150" height="72" class="box"/>
+  <text x="305" y="140" class="main">Elegir red</text><text x="305" y="162" class="small">Abrir detalle</text>
+  <path d="M380 146 H425" class="line"/>
+  <rect x="430" y="96" width="180" height="100" class="decision"/>
+  <text x="520" y="132" class="main">Confirmar autorización</text><text x="520" y="155" class="small">Red propia y permiso</text><text x="520" y="176" class="small">del laboratorio</text>
+  <path d="M610 146 H655" class="line"/>
+  <rect x="660" y="110" width="150" height="72" class="box"/>
+  <text x="735" y="140" class="main">Auditoría</text><text x="735" y="162" class="small">Ver estado y avance</text>
+  <path d="M810 146 H855" class="line"/>
+  <rect x="860" y="110" width="150" height="72" class="box"/>
+  <text x="935" y="140" class="main">Resultados</text><text x="935" y="162" class="small">Hallazgos y límites</text>
+  <path d="M1010 146 H1055" class="line"/>
+  <rect x="1060" y="110" width="120" height="72" class="box"/>
+  <text x="1120" y="140" class="main">Informe</text><text x="1120" y="162" class="small">Descargar</text>
+  <text x="600" y="245" class="small">Solo se permite continuar después de que el backend confirme la autorización de la red seleccionada.</text>
+</svg>

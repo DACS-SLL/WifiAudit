@@ -2,9 +2,9 @@
 
 Fecha: 19/11/2026. Responsable de consolidación: Daniel Casas.
 Origen: decisiones del responsable del proyecto tras revisar las ramas de Álvaro y Enyelbert.
-**Estado: backend 0.2 implementado y probado; integración con motor e interfaz pendiente.**
+**Estado: backend 0.2 integrado en main; interfaz AM2–AM3 en revisión; motor pendiente.**
 El [contrato vigente](contrato-api.md) y [OpenAPI](openapi.json) reflejan el backend.
-La rama `Alvaro` mantiene otro contrato que aún debe adaptarse.
+La rama `Alvaro` conserva su prototipo sintético y adapta el modo local al contrato 0.2.
 
 ## Identidad y mediciones
 
@@ -101,7 +101,7 @@ registra su auto revisión y decisión en el PR con la misma evidencia exigida a
   explícito. Si existen datos reales 0.1, requieren respaldo y mapeo manual antes de migrar.
 - Enyelbert: completar autorizador, vigencia y prueba de compatibilidad en vivo del
   permiso local; acordar revocación y salida conforme al contrato 0.2.
-- Álvaro: retirar la referencia a un script ausente y adaptar `api.js` al contrato único;
-  probar inventario, errores y autorización contra el backend real.
-- Daniel: revisar y aprobar el contrato 0.2 antes de declarar integración o cerrar el
-  PR #1. El manual y la memoria deben describir la versión que realmente se entregue.
+- Álvaro: el modo local consume inventario, permisos de evaluación y auditorías del
+  contrato 0.2; faltan la demostración manual completa y las rutas de los demás módulos.
+- Daniel: DC1–DC3 quedó revisado y fusionado mediante el PR #1. Revisará AM1–AM3 antes
+  de integrarlo. El manual y la memoria deben describir la versión entregada.

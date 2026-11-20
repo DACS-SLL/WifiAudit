@@ -1,0 +1,9 @@
+/* Etiquetas internas de requisitos: se mantienen en la documentación, no en la interfaz. */
+.card-head > .pill { display: none; }
+
+/* El contenido de cada módulo debe empezar en la parte superior de la ventana. */
+main {
+  margin: 0 auto;
+  align-self: start;
+  padding-top: 16px;
+}

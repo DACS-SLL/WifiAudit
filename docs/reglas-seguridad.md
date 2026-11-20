@@ -1,7 +1,7 @@
 # DC3 · Reglas explicables de configuración
 
 Versión de reglas **2.0.0**, actualizada el 19/11/2026. Autor: Daniel Casas;
-revisión y decisión de Daniel pendientes. Implementación: `backend/rules.py`.
+revisado e integrado mediante el PR #1. Implementación: `backend/rules.py`.
 
 Esta es una política conservadora del proyecto para interpretar metadatos declarados.
 No es una certificación, escáner de vulnerabilidades ni prueba de contraseñas.

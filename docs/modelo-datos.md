@@ -1,6 +1,6 @@
 # DC1 · Modelo de datos 0.2
 
-Responsable: Daniel Casas. Revisión y decisión de Daniel pendientes. El [modelo anterior](modelo-datos-v01.md)
+Responsable: Daniel Casas. Revisado e integrado mediante el PR #1. El [modelo anterior](modelo-datos-v01.md)
 queda archivado. SQLite local con `PRAGMA user_version=2` y claves foráneas activas.
 
 | Tabla | Llave | Función |

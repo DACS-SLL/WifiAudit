@@ -10,10 +10,10 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 
 ## Estado
 
-Al 19/11/2026, esta rama prepara **DC1, DC2 y DC3 para revisión**: contrato API 0.2,
-modelo de datos, persistencia SQLite, permisos por red y evaluación explicable.
-La decisión de revisión de Daniel sigue pendiente. El frontend de la rama `Alvaro` y el motor
-de Enyelbert todavía no están conectados a este backend.
+DC1, DC2 y DC3 quedaron revisados por Daniel e integrados en `main` mediante el PR #1.
+La rama `Alvaro` prepara AM1–AM3: prototipo de demostración e interfaz para inventario,
+permiso de evaluación e historial del backend local. La integración con el motor de
+Enyelbert continúa pendiente.
 La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
 de señal y fechas de medición y almacenamiento independientes. Los permisos de
 descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
@@ -29,6 +29,7 @@ La planificación y sus documentos se mantienen en [base_trabajo_ciber](https://
 - [Contrato API](docs/contrato-api.md) y [OpenAPI](docs/openapi.json)
 - [Modelo de datos](docs/modelo-datos.md) y [reglas de seguridad](docs/reglas-seguridad.md)
 - [Reporte de verificación DC1–DC3](docs/pruebas/dc1-dc3.md)
+- [Integración de interfaz AM2–AM3](docs/api/contrato-am2.md)
 
 ## Instalar y comprobar en Windows
 
@@ -62,6 +63,39 @@ La base persiste en `data/wifiaudit.db`; puede cambiarse con `WIFIAUDIT_DB_PATH`
 Una base creada con el esquema 0.1 se bloquea; respáldala y acuerda una migración
 explícita antes de reutilizar datos reales. Para ejemplos prescindibles usa una base nueva.
 No publicar esta API local en Vercel ni exponerla en una interfaz pública.
+
+## Interfaz de Álvaro
+
+Para recorrer el prototipo sintético, abre `prototipo/index.html` como archivo. La
+insignia **API SIMULADA** indica que los datos, permisos y resultados son ejemplos.
+Los módulos no acreditan por sí solos los 15 requisitos funcionales.
+
+Para conectar la interfaz al backend local, abre **dos terminales PowerShell** desde
+esta carpeta. En cada una configura el **mismo** `WIFIAUDIT_API_TOKEN` de al menos
+32 caracteres; guárdalo solo en la sesión, nunca en el repositorio ni en una URL.
+En la primera inicia la API como se indica arriba. En la segunda ejecuta:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.serve_frontend
+```
+
+Abre `http://127.0.0.1:8765`. La insignia **API LOCAL** indica que inventario,
+permisos de evaluación y auditorías proceden del backend. El proxy local añade el
+token al reenviar `/api/v1/*`; el navegador no lo recibe. Si la API falla, la pantalla
+oculta los datos anteriores y ofrece reintentar. El modo local no crea observaciones,
+no realiza capturas WiFi ni permite operaciones sin ruta oficial. Para ver datos,
+registra una observación manual o sintética con la API siguiendo
+[el contrato](docs/contrato-api.md). Un permiso creado en la interfaz se conserva
+solo durante esa pestaña; tras recargar debe confirmarse otra vez.
+
+Prueba básica del adaptador y la estructura de interfaz:
+
+```powershell
+node prototipo/tests/funcional-basico.js
+node prototipo/tests/contrato-api.js
+node prototipo/tests/interfaz-local.js
+.\.venv\Scripts\python.exe -m scripts.demo_frontend_backend
+```
 
 ## Documentación de entrega
 
