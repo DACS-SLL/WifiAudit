@@ -1,7 +1,9 @@
 # Evidencia reproducible — AM2 y AM3
 
 **Responsable de interfaz:** Álvaro Machaca  
-**Estado actual:** interfaz preparada para contrato; evidencia visual en modo simulado. No sustituye la validación de un backend real.
+**Estado actual:** adaptador actualizado al contrato 0.2. Las verificaciones del
+adaptador usan respuestas sintéticas; la demostración integrada con backend local
+se registra por separado y no acredita captura inalámbrica.
 
 ## Inventario
 
@@ -27,4 +29,26 @@ Desde `prototipo`:
 node tests/funcional-basico.js
 ```
 
-La prueba verifica que están presentes los módulos, acciones, flujos alternativos, contrato y campos de integración. Para evidencia de integración real se debe registrar la URL de entorno, fecha, respuesta saneada y revisor después de que Daniel publique el backend.
+Ejecutar también `node tests/contrato-api.js`. Verifica las rutas oficiales,
+`assetId`, el permiso `configurationAssessment`, auditoría, errores 403 y que un
+sitio público permanece en modo simulado.
+`node tests/interfaz-local.js` comprueba que la pantalla use esas respuestas y
+oculte datos anteriores si el backend se desconecta. Desde la raíz,
+`python -m scripts.demo_frontend_backend` realiza el recorrido HTTP temporal.
+
+## Recorrido con backend local
+
+1. Iniciar backend y proxy desde el README con el mismo token, en `127.0.0.1`.
+2. Registrar una observación sintética por la API; abrir la interfaz en el puerto 8765.
+3. Comprobar que el inventario muestra `assetId`, `ssid`, estándar, protocolo,
+   señal con unidad y `observedAt` sin valores fabricados.
+4. Registrar permiso para ese radio y evaluar. Abrir Historial: el nivel,
+   explicación, regla, recomendaciones y límites deben coincidir con la respuesta.
+5. Intentar evaluar con permiso vencido/revocado u otro radio: observar 403 y ningún
+   resultado nuevo. Desconectar la API y actualizar: aparece error sin datos antiguos.
+6. Recargar la pestaña: el historial sigue en el backend y el permiso de esta sesión
+   no se conserva en el navegador.
+
+Para aceptar la integración registrar fecha, commit de frontend y backend, resultados
+esperados y observados, evidencia saneada y revisión de Daniel. El motor WiFi y los
+módulos sin ruta oficial continúan pendientes.

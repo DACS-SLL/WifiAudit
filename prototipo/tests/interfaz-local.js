@@ -1,0 +1,64 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "live.js"), "utf8");
+const elements = new Map();
+const listeners = {};
+function element(id) {
+  if (!elements.has(id)) elements.set(id, {
+    textContent: "", innerHTML: "", value: "", checked: false, hidden: false,
+    classList: { toggle() {} }, closest() { return element("flow-wrapper"); }, addEventListener() {}
+  });
+  return elements.get(id);
+}
+const document = {
+  getElementById: element,
+  querySelectorAll: () => [],
+  querySelector: () => element("shell"),
+  addEventListener(name, handler) { listeners[name] = handler; }
+};
+let fail = false;
+let permissionCalls = 0;
+const api = {
+  async listInventory() {
+    if (fail) throw new Error("Backend desconectado");
+    return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }] };
+  },
+  async listAudits() { return []; },
+  async authorize() { permissionCalls++; return { id: "perm-01", expiresAt: "2026-11-20T15:00:00Z" }; },
+  async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
+};
+const window = { WifiAuditApi: api };
+vm.runInNewContext(source, { window, document, Date });
+const tick = () => new Promise(resolve => setImmediate(resolve));
+const click = (live, extra = {}) => listeners.click({ preventDefault() {}, target: { closest: () => ({ dataset: { live, ...extra } }) } });
+
+(async () => {
+  window.WifiAuditLive.start();
+  await tick();
+  assert(element("view").innerHTML.includes("Red sintética"));
+  assert(element("view").innerHTML.includes("74 %"));
+  assert(element("view").innerHTML.includes("Guardado"));
+  assert(element("view").innerHTML.includes("WPA2 / CCMP / PSK"));
+  assert(!element("view").innerHTML.includes("Autorizada"));
+
+  await click("navigate", { target: "autorizacion" });
+  element("live-actor").value = "Operador";
+  element("live-minutes").value = "60";
+  element("live-consent").checked = true;
+  await listeners.submit({ target: { id: "live-authorization" }, preventDefault() {} });
+  assert.equal(permissionCalls, 1);
+  assert(element("view").innerHTML.includes("Evaluar con permiso registrado"));
+  await click("evaluate");
+  assert(element("view").innerHTML.includes("Datos insuficientes para aprobar."));
+  assert(element("view").innerHTML.includes("Sin captura"));
+
+  fail = true;
+  await click("refresh");
+  assert(element("view").innerHTML.includes("Backend desconectado"));
+  assert(!element("view").innerHTML.includes("Red sintética"), "No mostrar datos antiguos tras error");
+  assert.equal(element("integration-badge").textContent, "API SIN CONEXIÓN");
+  console.log("OK: inventario real, permiso, evaluación y error sin datos antiguos.");
+})().catch(error => { console.error(error); process.exitCode = 1; });

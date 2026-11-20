@@ -1,49 +1,113 @@
-# AM1 · Diseño, flujo y aceptación — WiFiAudit
+# WifiAudit
 
-Este paquete contiene la entrega inicial de Álvaro Machaca para AM1 y una interfaz modular de demostración que cubre los requisitos funcionales RF01–RF15.
+Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalámbricas propias de laboratorio.
 
-## Abrir la aplicación
+## Equipo
 
-Abre `prototipo/index.html` con doble clic. Funciona sin instalar nada ni conectarse a Internet, siempre que se conserve la carpeta `prototipo` completa. El archivo anterior `wifiaudit-prototipo-am1.html` redirige automáticamente a esa aplicación.
+- Enyelbert Panta: motor inalámbrico y laboratorio.
+- Daniel Casas: backend, datos y evaluación.
+- Alvaro Machaca: interfaz, informes e integración.
 
-La aplicación mantiene datos de demostración en el navegador. Incluye un adaptador de API: funciona con datos simulados por defecto y puede apuntar al backend cuando este publique el contrato acordado.
+## Estado
 
-## Contenido
+DC1, DC2 y DC3 quedaron revisados por Daniel e integrados en `main` mediante el PR #1.
+La rama `Alvaro` prepara AM1–AM3: prototipo de demostración e interfaz para inventario,
+permiso de evaluación e historial del backend local. La integración con el motor de
+Enyelbert continúa pendiente.
+La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
+de señal y fechas de medición y almacenamiento independientes. Los permisos de
+descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
 
-- `docs/diseno/flujo-usuario.md`: recorrido, pantallas y decisiones de diseño.
-- `docs/diseno/imagenes/`: diagramas SVG editables y visibles desde el Markdown.
-- `docs/pruebas/aceptacion.md`: matriz inicial de los 15 requisitos funcionales.
-- `docs/api/contrato-am2.md`: contrato de inventario y autorización para AM2–AM3.
-- `docs/evidencias/am2-am3.md`: guía para demostrar datos, inventario vacío, error y autorización.
-- `ENTREGA.md`: guía breve de los archivos que se deben presentar.
-- `prototipo/index.html`: dashboard y módulos navegables.
-- `prototipo/styles.css`: estilos de la interfaz.
-- `prototipo/data.js`: datos de demostración y mapeo de requisitos.
-- `prototipo/api.js`: adaptador de API; usa modo simulado si no se configura una URL.
-- `prototipo/app.js`: comportamiento de los módulos.
-- `prototipo/tests/funcional-basico.js`: comprobación reproducible de navegación, botones y cobertura funcional.
-- `scripts/capturar-red-local.ps1`: captura segura de la conexión local activa y genera datos anonimizados para el inventario.
+La evaluación usa metadatos manuales o sintéticos. No realiza capturas ni pruebas de
+contraseñas. `completed` significa evaluación terminada, no red segura.
 
-## Integración preparada
+La planificación y sus documentos se mantienen en [base_trabajo_ciber](https://github.com/DACS-SLL/base_trabajo_ciber).
 
-La interfaz usa el contrato descrito en `docs/api/contrato-am2.md`. Sin una URL configurada, la insignia superior indica **API SIMULADA** y no se afirma una integración real.
+## Empezar por aquí
 
-Cuando Daniel publique el backend compatible, abre la aplicación con:
+- [Guía de Daniel, tarea por tarea](docs/daniel-paso-a-paso.md)
+- [Contrato API](docs/contrato-api.md) y [OpenAPI](docs/openapi.json)
+- [Modelo de datos](docs/modelo-datos.md) y [reglas de seguridad](docs/reglas-seguridad.md)
+- [Reporte de verificación DC1–DC3](docs/pruebas/dc1-dc3.md)
+- [Integración de interfaz AM2–AM3](docs/api/contrato-am2.md)
 
-```text
-prototipo/index.html?apiBase=https://servidor-del-equipo
+## Instalar y comprobar en Windows
+
+Requiere Python 3.14. Ejecutar en PowerShell desde la carpeta de este repositorio:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m scripts.demo_backend
 ```
 
-El servidor debe aceptar CORS desde el origen del frontend y exponer `GET /v1/inventory` y `POST /v1/authorizations` con el formato documentado.
+La demostración crea datos temporales, comprueba rechazo sin permiso, concede permiso,
+evalúa y verifica recuperación tras recrear la aplicación. Elimina su base temporal
+al terminar y no deja servidor abierto. Esperar `sameResultAfterRestart: true`.
 
-## Datos precargados
+## Iniciar la API solo cuando la necesites
 
-La aplicación abre con una autorización vigente, una auditoría completada, una cancelada, una fallida, alertas en estados distintos, recursos de prueba y un informe disponible. El selector Vista permite demostrar inventario vacío, autorización rechazada, tiempo límite sin evidencia y servicio no disponible en los módulos involucrados. El inventario incluye datos de laboratorio y una conexión LAN anonimizada precargada. No se guardan contraseñas, SSID, BSSID, direcciones IP, MAC ni perfiles Wi-Fi.
-
-## Comprobación básica
-
-Con Node.js instalado, desde la carpeta `prototipo` ejecutar:
-
-```text
-node tests/funcional-basico.js
+```powershell
+$env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(32))')
+.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
+
+El token queda en la sesión de PowerShell, no en un archivo. Para usarlo desde otra
+terminal, transferirlo localmente de forma privada; no publicarlo ni pegarlo en Git.
+El servidor se detiene con `Ctrl+C`. Regenerar el token no borra los datos.
+
+La documentación interactiva está en `http://127.0.0.1:8000/docs`; Authorize permite
+introducir el token para probar rutas de datos. `/health` y el esquema no requieren token.
+La base persiste en `data/wifiaudit.db`; puede cambiarse con `WIFIAUDIT_DB_PATH`.
+Una base creada con el esquema 0.1 se bloquea; respáldala y acuerda una migración
+explícita antes de reutilizar datos reales. Para ejemplos prescindibles usa una base nueva.
+No publicar esta API local en Vercel ni exponerla en una interfaz pública.
+
+## Interfaz de Álvaro
+
+Para recorrer el prototipo sintético, abre `prototipo/index.html` como archivo. La
+insignia **API SIMULADA** indica que los datos, permisos y resultados son ejemplos.
+Los módulos no acreditan por sí solos los 15 requisitos funcionales.
+
+Para conectar la interfaz al backend local, abre **dos terminales PowerShell** desde
+esta carpeta. En cada una configura el **mismo** `WIFIAUDIT_API_TOKEN` de al menos
+32 caracteres; guárdalo solo en la sesión, nunca en el repositorio ni en una URL.
+En la primera inicia la API como se indica arriba. En la segunda ejecuta:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.serve_frontend
+```
+
+Abre `http://127.0.0.1:8765`. La insignia **API LOCAL** indica que inventario,
+permisos de evaluación y auditorías proceden del backend. El proxy local añade el
+token al reenviar `/api/v1/*`; el navegador no lo recibe. Si la API falla, la pantalla
+oculta los datos anteriores y ofrece reintentar. El modo local no crea observaciones,
+no realiza capturas WiFi ni permite operaciones sin ruta oficial. Para ver datos,
+registra una observación manual o sintética con la API siguiendo
+[el contrato](docs/contrato-api.md). Un permiso creado en la interfaz se conserva
+solo durante esa pestaña; tras recargar debe confirmarse otra vez.
+
+Prueba básica del adaptador y la estructura de interfaz:
+
+```powershell
+node prototipo/tests/funcional-basico.js
+node prototipo/tests/contrato-api.js
+node prototipo/tests/interfaz-local.js
+.\.venv\Scripts\python.exe -m scripts.demo_frontend_backend
+```
+
+## Documentación de entrega
+
+El [manual de usuario](docs/manual/README.md) lo prepara Álvaro. La
+[memoria técnico descriptiva](docs/memoria/memoria-tecnica.md) la consolida Daniel con
+aportes de los tres. Deben acompañar la candidata del 1/12 y entrega del 4/12.
+Declarar asistencia de IA en [el registro](docs/registro-ia.md).
+
+## Convenciones de commits
+
+Usar el formato `alias(ámbito): descripcionEnCamelCase` con la descripción en español y el ámbito en camelCase cuando tenga varias palabras.
+
+Ejemplo: `feat(redes): listarRedesAutorizadas`.
+
+Consultar [CONTRIBUTING.md](CONTRIBUTING.md) para ver los alias y ejemplos.
