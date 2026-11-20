@@ -112,6 +112,8 @@ radio y configura el mismo `WIFIAUDIT_API_TOKEN` del servidor. El motor consulta
 vigencia de todos los permisos antes de ejecutar `netsh`; si falta la API, el token o
 un permiso válido, cancela la operación. Consulta [EP1](docs/laboratorio.md) y
 [EP2](docs/pruebas/ep2-descubrimiento.md) para el alcance y las condiciones de laboratorio.
+La [lista de validación en vivo](docs/pruebas/ep1-ep3-en-vivo.md) define las comprobaciones
+con hardware, evidencia y decisión de aceptación de Daniel.
 
 Tras el filtro, el motor envía automáticamente cada observación real a
 `POST /api/v1/networks` con `source=detected` y `passiveAuthorizationId`. El backend
