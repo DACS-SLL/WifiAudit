@@ -51,7 +51,8 @@ una fecha más de cinco minutos futura y una observación `detected` de más de 
    la API conserva operador, fecha y vigencia. El ejemplo sintético no sustituye el
    registro real. El backend es la fuente de vigencia y revocación: el motor consulta
    `GET /authorizations/{id}/validity` antes de ejecutar `netsh`, y el backend
-   vuelve a validar el permiso al almacenar una observación `detected`.
+   vuelve a validar el permiso al almacenar una observación `detected`. El motor
+   envía automáticamente cada observación real filtrada a `POST /networks`.
 2. `configurationAssessment`: se comprueba en el backend antes de evaluar y guardar.
    Incluye `assetId`, operador que confirma, concesión, vencimiento y revocación.
    Un permiso para otro `assetId` o alcance se rechaza antes de crear auditoría.

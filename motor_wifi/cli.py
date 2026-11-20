@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .discovery import AuthorizationError, discover_authorized_networks, load_authorization
 from .netsh import ScanUnavailableError, parse_netsh_networks, run_netsh_scan
-from .permissions import check_live_permissions
+from .permissions import SubmissionError, check_live_permissions, submit_observations
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -15,7 +15,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--authorization", required=True, help="JSON local con alcance passiveDiscovery.")
     parser.add_argument("--input", help="Salida netsh saneada; si se omite se ejecuta netsh en Windows.")
     parser.add_argument("--api-base", default="http://127.0.0.1:8000/api/v1",
-                        help="API local que valida permisos antes de un escaneo real.")
+                        help="API local que valida permisos y guarda escaneos reales.")
     return parser
 
 
@@ -33,5 +33,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
 
-    print(json.dumps([item.to_dict() for item in observations], ensure_ascii=False, indent=2))
+    try:
+        result = ([item.to_dict() for item in observations] if args.input
+                  else submit_observations(observations, args.api_base))
+    except (AuthorizationError, SubmissionError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 3
+
+    print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0

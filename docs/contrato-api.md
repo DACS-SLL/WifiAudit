@@ -34,6 +34,8 @@ El motor debe comprobar su autorización privada **antes de consultar** el entor
 el backend comprueba el permiso otra vez al recibir el dato detectado. La API no ejecuta
 una consulta WiFi por sí misma. El registro privado delimita SSID y BSSID; la API
 valida vigencia y revocación. Ambos controles deben aprobarse antes del escaneo real.
+Después del filtro, el motor envía automáticamente cada lectura real a `POST /networks`.
+La ejecución con un fixture `--input` es sintética y no se guarda automáticamente.
 
 Ambas señales son opcionales e independientes: porcentaje 0–100 y potencia -150–0 dBm.
 La medida ausente es `null`, sin conversión. `observedAt` requiere zona y se normaliza a UTC;

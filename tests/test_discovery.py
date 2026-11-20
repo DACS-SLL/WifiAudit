@@ -1,6 +1,8 @@
 import json
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout, redirect_stderr
 from dataclasses import replace
 from unittest.mock import patch
 from pathlib import Path
@@ -9,6 +11,7 @@ from motor_wifi.discovery import AuthorizationError, discover_authorized_network
 from motor_wifi.netsh import parse_netsh_networks
 from motor_wifi.netsh import ScanUnavailableError, run_netsh_scan
 from motor_wifi.cli import main
+from motor_wifi.permissions import SubmissionError, submit_observations
 
 
 SPANISH_SAMPLE = """
@@ -167,6 +170,57 @@ SSID 1 : LAB-ENGLISH
             with self.assertRaises(ScanUnavailableError) as caught:
                 run_netsh_scan()
         self.assertNotIn("RED-AJENA", str(caught.exception))
+
+    def test_real_cli_submits_after_preflight_and_scan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "authorization.json"
+            payload = json.loads(Path("examples/autorizacion-saneada.json").read_text(encoding="utf-8"))
+            payload["authorizedNetworks"][0]["passiveAuthorizationId"] = "synthetic-permission-id"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            order = []
+            with patch("motor_wifi.cli.check_live_permissions", side_effect=lambda *_: order.append("permit")), \
+                    patch("motor_wifi.cli.run_netsh_scan", side_effect=lambda: (order.append("scan"), SPANISH_SAMPLE)[1]), \
+                    patch("motor_wifi.cli.submit_observations", side_effect=lambda items, _: (order.append("save"), [{"assetId": items[0].asset_id}])[1]):
+                with redirect_stdout(io.StringIO()):
+                    result = main(["--authorization", str(path)])
+        self.assertEqual(0, result)
+        self.assertEqual(["permit", "scan", "save"], order)
+
+    def test_submission_posts_contract_payload_and_hides_permission_id(self):
+        authorized = [replace(load_authorization("examples/autorizacion-saneada.json")[0],
+                              passive_authorization_id="synthetic-permission-id")]
+        observation = discover_authorized_networks(self.raw, authorized, source="detected")[0]
+        response_body = {**observation.to_dict(), "createdAt": "2026-11-19T15:01:00Z"}
+
+        class Response(io.BytesIO):
+            status = 201
+
+        response = Response(json.dumps(response_body).encode("utf-8"))
+        with patch.dict("os.environ", {"WIFIAUDIT_API_TOKEN": "test-token-with-at-least-32-characters"}), \
+                patch("motor_wifi.permissions.build_opener") as build:
+            build.return_value.open.return_value = response
+            saved = submit_observations([observation], "http://127.0.0.1:8000/api/v1")
+            request = build.return_value.open.call_args.args[0]
+        self.assertEqual("POST", request.get_method())
+        self.assertEqual("http://127.0.0.1:8000/api/v1/networks", request.full_url)
+        self.assertEqual("synthetic-permission-id", json.loads(request.data)["passiveAuthorizationId"])
+        self.assertNotIn("passiveAuthorizationId", saved[0])
+
+    def test_submission_failure_does_not_print_unconfirmed_observation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "authorization.json"
+            payload = json.loads(Path("examples/autorizacion-saneada.json").read_text(encoding="utf-8"))
+            payload["authorizedNetworks"][0]["passiveAuthorizationId"] = "synthetic-permission-id"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            output, errors = io.StringIO(), io.StringIO()
+            with patch("motor_wifi.cli.check_live_permissions"), \
+                    patch("motor_wifi.cli.run_netsh_scan", return_value=SPANISH_SAMPLE), \
+                    patch("motor_wifi.cli.submit_observations", side_effect=SubmissionError("falló")), \
+                    redirect_stdout(output), redirect_stderr(errors):
+                result = main(["--authorization", str(path)])
+        self.assertEqual(3, result)
+        self.assertEqual("", output.getvalue())
+        self.assertIn("falló", errors.getvalue())
 
 
 if __name__ == "__main__":

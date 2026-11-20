@@ -29,6 +29,11 @@ El archivo privado permanece fuera de Git. Si falta una red, el alcance, confirm
 radio y alcance, el proceso termina con código 2 antes de ejecutar `netsh`.
 Una revocación bloquea el siguiente escaneo. El backend vuelve a validar al guardar;
 puede rechazar una medición si el permiso se revoca entre escaneo y almacenamiento.
+Después de filtrar, el motor guarda automáticamente cada observación detectada mediante
+`POST /api/v1/networks` y muestra la respuesta del servidor con `createdAt`. No hay
+envío automático al ejecutar con `--input`: ese modo solo imprime datos `synthetic`.
+Si se guardan algunos radios y otro falla, la CLI indica cuántos se confirmaron y
+termina con código 3. Antes de repetir, revisar el historial para evitar duplicados.
 
 ## Evidencia saneada
 

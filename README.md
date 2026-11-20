@@ -113,10 +113,13 @@ vigencia de todos los permisos antes de ejecutar `netsh`; si falta la API, el to
 un permiso válido, cancela la operación. Consulta [EP1](docs/laboratorio.md) y
 [EP2](docs/pruebas/ep2-descubrimiento.md) para el alcance y las condiciones de laboratorio.
 
-Las observaciones reales salen con `source=detected` y `passiveAuthorizationId` para
-`POST /api/v1/networks`. El backend vuelve a validar el permiso al guardarlas y genera
-`createdAt`; el motor solo proporciona `observedAt`. El BSSID se usa para filtrar
-localmente y nunca se envía a la API.
+Tras el filtro, el motor envía automáticamente cada observación real a
+`POST /api/v1/networks` con `source=detected` y `passiveAuthorizationId`. El backend
+vuelve a validar el permiso, genera `createdAt` y devuelve el registro guardado;
+el motor lo imprime sin BSSID ni identificador del permiso. Si algún envío falla,
+el proceso sale con error y comunica cuántos registros se confirmaron. No reintenta
+automáticamente para evitar duplicados. El BSSID solo se usa para filtrar localmente.
+La ejecución con `--input` permanece sintética y no guarda nada en la API.
 
 ## Documentación de entrega
 

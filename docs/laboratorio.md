@@ -56,7 +56,7 @@ registro local de autorización (fuera de Git)
 PC Windows -> adaptador WiFi -> router propio/de laboratorio
         |             descubrimiento pasivo
         v
-parser netsh -> filtro SSID+BSSID -> observación con assetId opaco
+parser netsh -> filtro SSID+BSSID -> POST automático con assetId opaco
                                       |
                                       v
                               API local: validar permiso y guardar medición
