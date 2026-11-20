@@ -150,6 +150,5 @@ def run_netsh_scan(timeout_seconds: int = 20) -> str:
         raise ScanUnavailableError("No se pudo ejecutar el descubrimiento WiFi pasivo.") from error
 
     if completed.returncode != 0:
-        detail = (completed.stderr or completed.stdout).strip()
-        raise ScanUnavailableError(detail or "netsh no pudo enumerar redes WiFi.")
+        raise ScanUnavailableError("netsh no pudo enumerar redes WiFi; revisa el adaptador y el servicio WLAN.")
     return completed.stdout

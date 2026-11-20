@@ -7,6 +7,7 @@ from pathlib import Path
 
 from motor_wifi.discovery import AuthorizationError, discover_authorized_networks, load_authorization
 from motor_wifi.netsh import parse_netsh_networks
+from motor_wifi.netsh import ScanUnavailableError, run_netsh_scan
 from motor_wifi.cli import main
 
 
@@ -157,6 +158,15 @@ SSID 1 : LAB-ENGLISH
         self.assertEqual("synthetic-permission-id", payload["passiveAuthorizationId"])
         self.assertEqual("detected", payload["source"])
         self.assertNotIn("createdAt", payload)
+
+    def test_scan_error_does_not_expose_raw_network_names(self):
+        with patch("motor_wifi.netsh.subprocess.run") as command:
+            command.return_value.returncode = 1
+            command.return_value.stdout = "SSID 1 : RED-AJENA"
+            command.return_value.stderr = ""
+            with self.assertRaises(ScanUnavailableError) as caught:
+                run_netsh_scan()
+        self.assertNotIn("RED-AJENA", str(caught.exception))
 
 
 if __name__ == "__main__":
