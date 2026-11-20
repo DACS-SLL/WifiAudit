@@ -31,11 +31,21 @@
     return payload.items;
   }
 
+  async function allPages(resource) {
+    const items = [];
+    for (let offset = 0; offset < 10000; offset += 100) {
+      const chunk = page(await request(`/${resource}?limit=100&offset=${offset}`));
+      items.push(...chunk);
+      if (chunk.length < 100) return items;
+    }
+    throw apiError("result_limit", "La lista supera el límite de lectura; revisa la paginación.");
+  }
+
   window.WifiAuditApi = {
     mode: local ? "local" : "simulada",
     async listInventory() {
       if (!local) return { items: structuredClone(window.WifiAuditData.networks), simulated: true };
-      return { items: page(await request("/networks?limit=100&offset=0")) };
+      return { items: await allPages("networks") };
     },
     async authorize({ assetId, networkId, actorName, confirmed, validForMinutes = 60 }) {
       if (!confirmed) {
@@ -56,7 +66,7 @@
     },
     async listAudits() {
       if (!local) return [];
-      return page(await request("/audits?limit=100&offset=0"));
+      return allPages("audits");
     }
   };
 })();

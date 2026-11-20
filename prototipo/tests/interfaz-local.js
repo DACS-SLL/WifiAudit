@@ -24,7 +24,7 @@ let permissionCalls = 0;
 const api = {
   async listInventory() {
     if (fail) throw new Error("Backend desconectado");
-    return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z" }] };
+    return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }] };
   },
   async listAudits() { return []; },
   async authorize() { permissionCalls++; return { id: "perm-01", expiresAt: "2026-11-20T15:00:00Z" }; },
@@ -40,6 +40,8 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   await tick();
   assert(element("view").innerHTML.includes("Red sintética"));
   assert(element("view").innerHTML.includes("74 %"));
+  assert(element("view").innerHTML.includes("Guardado"));
+  assert(element("view").innerHTML.includes("WPA2 / CCMP / PSK"));
   assert(!element("view").innerHTML.includes("Autorizada"));
 
   await click("navigate", { target: "autorizacion" });

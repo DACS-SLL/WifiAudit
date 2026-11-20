@@ -57,7 +57,7 @@ assert(app.includes('result-network-select') && app.includes('generate-report') 
 assert(html.includes('inventory-empty') && html.includes('authorization-rejected') && html.includes('service-unavailable') && app.includes('scenarioNotice'), "Faltan los flujos alternativos globales");
 assert(app.includes('api.authorize') && app.includes('loadInventoryFromApi') && fs.existsSync(path.join(root, 'api.js')), "Falta la integración de la interfaz con el adaptador de API");
 const api = read('api.js');
-assert(api.includes('/api/v1') && api.includes('/networks?') && api.includes('/authorizations') && api.includes('/audits'), "El adaptador no implementa el contrato oficial");
+assert(api.includes('/api/v1') && api.includes('allPages("networks")') && api.includes('/authorizations') && api.includes('/audits'), "El adaptador no implementa el contrato oficial");
 assert(!api.includes('apiBase') && !api.includes('localStorage'), "El adaptador no debe aceptar una base remota ni almacenar credenciales");
 assert(css.includes('.modal-backdrop') && css.includes('.pagination'), "Faltan estilos de modal o paginación");
 

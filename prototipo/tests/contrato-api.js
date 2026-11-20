@@ -48,6 +48,13 @@ function adapter(location, fetch) {
   const malformed = adapter({ hostname: "localhost", port: "8765", protocol: "http:" },
     async () => response(200, { items: null }));
   await assert.rejects(malformed.listInventory(), error => error.code === "invalid_response");
+  const offsets = [];
+  const paginated = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async url => {
+    offsets.push(url);
+    return response(200, { items: offsets.length === 1 ? Array.from({ length: 100 }, (_, index) => ({ assetId: `lab-${index}` })) : [{ assetId: "lab-100" }] });
+  });
+  assert.equal((await paginated.listInventory()).items.length, 101);
+  assert.equal(offsets[1], "/api/v1/networks?limit=100&offset=100");
   const demo = adapter({ hostname: "ciber-five.vercel.app", port: "", protocol: "https:" },
     async () => { throw new Error("No debe consultar el backend"); });
   assert.equal(demo.mode, "simulada");
