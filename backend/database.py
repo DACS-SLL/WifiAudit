@@ -1,0 +1,74 @@
+"""Persistencia SQLite con transacciones y cierre explícito de conexiones."""
+
+from contextlib import contextmanager
+from pathlib import Path
+import sqlite3
+
+
+SCHEMA = """
+CREATE TABLE assets (
+    assetId TEXT PRIMARY KEY, ssid TEXT NOT NULL
+);
+CREATE TABLE observations (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    ssid TEXT NOT NULL, channel INTEGER, signalPercent INTEGER, signalDbm REAL,
+    wifiStandard TEXT, securityProtocol TEXT, cipher TEXT, authentication TEXT,
+    observedAt TEXT NOT NULL, createdAt TEXT NOT NULL, source TEXT NOT NULL,
+    note TEXT NOT NULL
+);
+CREATE INDEX observations_asset_date ON observations(assetId, observedAt DESC, createdAt DESC);
+CREATE TABLE authorizations (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL,
+    actorName TEXT NOT NULL, scope TEXT NOT NULL, grantedAt TEXT NOT NULL,
+    expiresAt TEXT NOT NULL, revokedAt TEXT,
+    UNIQUE(id, assetId)
+);
+CREATE TABLE audits (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    observationId TEXT NOT NULL REFERENCES observations(id),
+    authorizationId TEXT NOT NULL, operation TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status = 'completed'),
+    startedAt TEXT NOT NULL, finishedAt TEXT NOT NULL, durationMs REAL NOT NULL,
+    networkSnapshot TEXT NOT NULL, result TEXT NOT NULL,
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
+);
+CREATE INDEX audits_asset_date ON audits(assetId, startedAt);
+PRAGMA user_version = 2;
+"""
+
+
+class Database:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.connect() as connection:
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
+                connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
+            elif version != 2:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 2.")
+
+    @contextmanager
+    def connect(self, write=False):
+        connection = sqlite3.connect(self.path, timeout=5)
+        connection.row_factory = sqlite3.Row
+        try:
+            connection.execute("PRAGMA foreign_keys = ON")
+            if write:
+                connection.execute("BEGIN IMMEDIATE")
+            yield connection
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+
+def insert(connection, table, record):
+    # table y nombres provienen exclusivamente del código y modelos, nunca de SQL del cliente.
+    columns = ", ".join(record)
+    placeholders = ", ".join("?" for _ in record)
+    connection.execute(
+        f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", tuple(record.values())
+    )

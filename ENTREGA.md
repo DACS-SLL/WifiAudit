@@ -1,6 +1,7 @@
 # Entrega de Álvaro — WiFiAudit
 
-Este paquete está listo para subir como evidencia de AM1 y demostración de interfaz.
+Este paquete contiene AM1 y el adaptador AM2–AM3. El prototipo abierto como archivo
+es una demostración sintética; el modo local del puerto 8765 consulta el backend 0.2.
 
 ## Archivos principales
 
@@ -14,7 +15,9 @@ Este paquete está listo para subir como evidencia de AM1 y demostración de int
 - Inventario y evaluación de redes autorizadas de laboratorio.
 - Autorización por red y prueba controlada.
 - Resultados detallados por red e ID de ejecución; el medidor visual corresponde a señal observada, no a velocidad de Internet.
-- Historial persistido, descarga individual de informes y exportación del historial compatible con Excel (`.csv`).
+- En modo demostración, historial guardado en ese navegador, descarga individual de
+  informes de ejemplo y exportación `.csv`. En modo local, historial consultado al
+  backend; la exportación real queda pendiente de una ruta oficial.
 - Flujos normal, autorización rechazada, tiempo límite sin evidencia y servicio no disponible.
 
 No se incluyen contraseñas, IP, MAC, BSSID, perfiles inalámbricos ni evidencia privada.

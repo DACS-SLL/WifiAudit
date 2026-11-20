@@ -14,6 +14,10 @@
   const now = () => new Intl.DateTimeFormat("es-PE", { dateStyle:"short", timeStyle:"short" }).format(new Date());
   const id = prefix => `${prefix}-${Date.now()}`;
   const api = window.WifiAuditApi;
+  if (api?.mode === "local") {
+    window.WifiAuditLive.start();
+    return;
+  }
   const names = { dashboard:"Dashboard", inventario:"Inventario", autorizacion:"Autorización", evaluacion:"Evaluación de seguridad", prueba:"Prueba controlada", diccionarios:"Diccionarios", resultados:"Resultados", alertas:"Alertas", auditorias:"Historial de auditorías" };
   const toUiNetwork = item => ({
     id: String(item.id), name: String(item.name), channel: item.channel ?? "—",
@@ -29,7 +33,7 @@
     if (protocol.includes("DESCONOCIDO") || cipher.includes("DESCONOCIDO")) return { status:"Pendiente", note:"No existe información suficiente para evaluar la configuración.", advice:"Completar los datos observados antes de decidir." };
     if (protocol.includes("ABIERTA") || protocol.includes("WEP")) return { status:"No apta", note:"La configuración observada requiere corrección prioritaria.", advice:"Aplicar un protocolo y cifrado actuales antes de continuar." };
     if (protocol === "WPA" || cipher.includes("TKIP")) return { status:"Revisar", note:"La configuración tiene compatibilidad limitada o heredada.", advice:"Planificar migración a una configuración moderna." };
-    if (protocol.includes("WPA3") && cipher.includes("SAE")) return { status:"Aprobada", note:"La configuración observada cumple el criterio demostrativo actual.", advice:"Mantener actualizados los equipos y registrar las limitaciones." };
+    if (protocol.includes("WPA3")) return { status:"Revisar", note:"WPA3 declarado en datos sintéticos; no basta para aprobar la seguridad.", advice:"Verificar autenticación, firmware, PMF y configuración con evidencia adicional." };
     if (protocol.includes("WPA2") && cipher.includes("CCMP")) return { status:"Revisar", note:"La configuración observada es válida, pero requiere revisar políticas y actualizaciones.", advice:"Confirmar firmware, claves y compatibilidad del laboratorio." };
     return { status:"Pendiente", note:"La configuración requiere una revisión adicional.", advice:"Comparar la evidencia disponible con la política del laboratorio." };
   }

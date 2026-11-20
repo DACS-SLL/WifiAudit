@@ -1,100 +1,53 @@
-# Contrato de integración — AM2 y AM3
+# AM2–AM3 · Integración con el contrato oficial 0.2
 
-Este documento define el contrato que consume la interfaz de Álvaro. El prototipo sigue funcionando sin servidor mediante un adaptador simulado, pero usa las mismas formas de datos y mensajes que deberá exponer el backend.
+La única fuente normativa es [docs/contrato-api.md](../contrato-api.md). Este documento
+explica qué consume la interfaz; no crea rutas ni campos alternativos.
 
-## Base y formato
+## Modos
 
-- Base configurable: `?apiBase=https://servidor-ejemplo` o `localStorage.wifiaudit-api-base`.
-- Las rutas se resuelven desde la base, por ejemplo `https://servidor-ejemplo/v1/inventory`.
-- Contenido: `application/json; charset=utf-8`.
-- Las fechas se entregan en ISO 8601 con zona horaria, por ejemplo `2026-11-19T19:30:00-05:00`.
-- La interfaz presenta fechas en formato local y duraciones como `HH:MM:SS`.
-- No se transmiten ni almacenan contraseñas, BSSID, MAC, direcciones IP ni perfiles inalámbricos.
+- `file://` y sitios públicos: demostración con datos sintéticos, identificada como
+  **API SIMULADA**. No hay permisos ni auditorías reales.
+- `http://127.0.0.1:8765`: interfaz y proxy local, identificada como **API LOCAL**.
+  `scripts/serve_frontend.py` reenvía `/api/v1/*` al backend en `127.0.0.1:8000` y
+  añade el token desde el entorno del proceso. El navegador nunca recibe ese token.
+  No se usa `apiBase`, parámetro de URL, `localStorage` ni CORS para credenciales.
 
 ## Inventario
 
-### `GET /v1/inventory`
+`GET /api/v1/networks?limit=100&offset=0` devuelve `{items,limit,offset}`.
+Cada fila contiene `assetId`, `ssid`, `wifiStandard`, `securityProtocol`, `cipher`,
+`authentication`, `channel`, `signalPercent`, `signalDbm`, `observedAt`, `createdAt`,
+`source` y `note`. La pantalla muestra los valores presentes con sus unidades;
+no convierte una medida de señal en otra. El estándar no se interpreta como seguridad.
+La lista vacía muestra un estado vacío; un error oculta los datos anteriores.
 
-Respuesta con datos:
+## Permiso de evaluación
 
-```json
-{
-  "items": [
-    {
-      "id": "lab-01",
-      "name": "Laboratorio-A",
-      "channel": 6,
-      "signalDbm": -58,
-      "protocol": "WPA2",
-      "cipher": "CCMP",
-      "access": "Pendiente",
-      "evaluation": "Revisar",
-      "note": "Configuración observada en datos de laboratorio."
-    }
-  ],
-  "meta": {
-    "source": "Inventario de laboratorio",
-    "observedAt": "2026-11-19T19:30:00-05:00"
-  }
-}
-```
+`POST /api/v1/authorizations` usa `assetId`, `confirmed: true`, `actorName`,
+`scope: "configurationAssessment"` y `validForMinutes` (1–1440). La respuesta trae
+`id`, `grantedAt`, `expiresAt` y `revokedAt`. La interfaz conserva el ID únicamente en
+memoria de la pestaña actual; al recargar se vuelve a confirmar. Un permiso registrado
+puede vencer o revocarse: el backend decide su validez al ejecutar la operación.
 
-- `id`: identificador de la red de laboratorio, texto no sensible.
-- `name`: nombre saneado de la red.
-- `channel`: número de canal; para conexión cableada puede ser `null`.
-- `signalDbm`: número expresado en **dBm**; para conexión cableada puede ser `null`.
-- `protocol` y `cipher`: texto controlado por el backend.
-- `access`: `Pendiente` o `Autorizada`.
-- `evaluation`: `Pendiente`, `Aprobada`, `Revisar`, `No apta` o `No aplica`.
+`passiveDiscovery` pertenece al motor y a la ingestión de observaciones detectadas;
+esta pantalla no lo concede ni inicia captura WiFi.
 
-Respuesta vacía válida:
+## Auditoría e historial
 
-```json
-{ "items": [], "meta": { "source": "Inventario de laboratorio" } }
-```
+`POST /api/v1/audits` usa `assetId`, `authorizationId` y
+`operation: "configurationAssessment"`. El backend devuelve el resultado y su ID
+interno. `GET /api/v1/audits?limit=100&offset=0` devuelve resultados persistidos.
+La interfaz muestra `level`, `explanation`, `ruleId`, `rulesVersion`, recomendaciones
+y limitaciones sin calcular ni modificar el nivel. `completed` significa evaluación
+terminada, no que la red sea segura.
 
-## Autorización por red
+## Errores y límites
 
-### `POST /v1/authorizations`
+El cuerpo de error oficial es `{ "error": { "code": "...", "message": "..." } }`.
+La interfaz muestra `message` y conserva el código para diagnóstico. 401 indica token
+local inválido; 403, permiso inválido; 404, registro ausente; 409, conflicto de
+identidad; 422, entrada inválida; 503, servicio o almacenamiento no disponible.
 
-Solicitud:
-
-```json
-{ "networkId": "lab-01", "confirmed": true }
-```
-
-Respuesta:
-
-```json
-{
-  "networkId": "lab-01",
-  "status": "Autorizada",
-  "message": "Autorización registrada.",
-  "authorizedAt": "2026-11-19T19:31:00-05:00"
-}
-```
-
-La confirmación es específica por red. Una autorización no habilita otra red.
-
-## Resultados y alertas para las siguientes integraciones
-
-- Resultado: `id` (`AUD001` y consecutivos), `networkId`, `createdAt`, `status`, `durationSeconds`, `result`.
-- Alerta: `id`, `networkId`, `reason`, `confidence`, `status`.
-- Diccionario: `id`, `name`, `status`, `allowed`.
-
-## Errores que debe devolver el backend
-
-Todos los errores usan `{ "code": "CODIGO", "message": "Mensaje comprensible" }`.
-
-| HTTP | Código | Mensaje mostrado |
-|---|---|---|
-| 400 | `VALIDATION_ERROR` | Revisa los campos obligatorios e inténtalo otra vez. |
-| 403 | `NETWORK_NOT_AUTHORIZED` | La red seleccionada no tiene autorización vigente. |
-| 404 | `NETWORK_NOT_FOUND` | La red seleccionada ya no está disponible. |
-| 409 | `JOB_ALREADY_RUNNING` | Ya existe una prueba en curso para esta red. |
-| 422 | `AUTH_CONFIRMATION_REQUIRED` | Debes confirmar propiedad y permiso para esta red. |
-| 503 | `SERVICE_UNAVAILABLE` | No se pudo consultar el servicio. Intenta nuevamente. |
-
-## Condiciones para declarar integración real
-
-La integración se considera real solo cuando el backend implementa estas rutas, acepta solicitudes desde el origen del frontend mediante CORS y se ejecutan las evidencias documentadas. Mientras no haya URL y respuestas del servidor, el indicador de la interfaz debe decir **API simulada**.
+El backend 0.2 no ofrece rutas para pruebas activas, diccionarios, alertas ni informes.
+Esos módulos permanecen pendientes de integración en modo local. El prototipo abierto
+como archivo permite enseñar su flujo simulado de forma separada.

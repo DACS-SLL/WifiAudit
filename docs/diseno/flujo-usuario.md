@@ -2,9 +2,11 @@
 
 **Tarea:** AM1 · Diseñar flujo y aceptación  
 **Responsable:** Álvaro Machaca  
-**Revisor propuesto:** Enyelbert Panta  
+**Revisor:** Daniel Casas
 **Estado:** Diseño inicial para revisión  
-**Alcance:** Prototipo de interfaz con datos simulados. La validación real de autorización se integrará con el backend en AM2.
+**Alcance:** Prototipo de interfaz con datos simulados. Desde el 19/11/2026,
+AM2–AM3 también tienen un modo local para inventario, permiso de evaluación y
+auditorías según el [contrato 0.2](../contrato-api.md).
 
 ## 1. Objetivo
 
@@ -91,9 +93,11 @@ Un registro de modificaciones de inventario, diccionarios o alertas sería una f
 
 ## 9. Decisiones pendientes con el equipo
 
-1. Daniel debe confirmar el contrato de la API: campos de red, estados, mensajes de error y formato de una autorización.
+1. El contrato 0.2 quedó confirmado con DC1–DC3; el adaptador local usa sus rutas,
+   campos y errores. Las operaciones sin ruta siguen pendientes.
 2. Enyelbert debe confirmar los nombres, unidades y limitaciones de los datos que produce el motor.
-3. El equipo debe acordar la carpeta definitiva del frontend y la URL del repositorio privado antes de AM2.
+3. El frontend está en `prototipo/` dentro de WifiAudit. El backend permanece local;
+   la página pública solo presenta la demostración sintética.
 
 ## 10. Criterios para aprobar AM1
 
