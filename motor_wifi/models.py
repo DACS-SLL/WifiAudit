@@ -26,6 +26,7 @@ class AuthorizedNetwork:
     asset_id: str
     ssid: str
     bssid: str
+    passive_authorization_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -41,9 +42,10 @@ class NetworkObservation:
     signal_dbm: float | None
     observed_at: str
     source: str = "detected"
+    passive_authorization_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "assetId": self.asset_id,
             "ssid": self.ssid,
             "wifiStandard": self.wifi_standard,
@@ -55,7 +57,11 @@ class NetworkObservation:
             "signalDbm": self.signal_dbm,
             "observedAt": self.observed_at,
             "source": self.source,
+            "note": "",
         }
+        if self.passive_authorization_id is not None:
+            payload["passiveAuthorizationId"] = self.passive_authorization_id
+        return payload
 
 
 def utc_now() -> str:

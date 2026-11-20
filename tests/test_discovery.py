@@ -1,10 +1,13 @@
 import json
 import tempfile
 import unittest
+from dataclasses import replace
+from unittest.mock import patch
 from pathlib import Path
 
 from motor_wifi.discovery import AuthorizationError, discover_authorized_networks, load_authorization
 from motor_wifi.netsh import parse_netsh_networks
+from motor_wifi.cli import main
 
 
 SPANISH_SAMPLE = """
@@ -59,7 +62,8 @@ class DiscoveryTests(unittest.TestCase):
             )
             allowed = load_authorization(path)
 
-        observations = discover_authorized_networks(self.raw, allowed, "2026-11-16T22:00:00Z")
+        observations = discover_authorized_networks(self.raw, allowed, "2026-11-16T22:00:00Z",
+                                                    source="synthetic")
         self.assertEqual(1, len(observations))
         payload = observations[0].to_dict()
         self.assertEqual("lab-ap-01-radio-5g", payload["assetId"])
@@ -70,7 +74,7 @@ class DiscoveryTests(unittest.TestCase):
         authorization = [
             load_authorization(Path("examples/autorizacion-saneada.json"))[0]
         ]
-        payload = discover_authorized_networks(self.raw, authorization)[0].to_dict()
+        payload = discover_authorized_networks(self.raw, authorization, source="synthetic")[0].to_dict()
         self.assertEqual(74, payload["signalPercent"])
         self.assertIsNone(payload["signalDbm"])
 
@@ -118,6 +122,41 @@ SSID 1 : LAB-ENGLISH
             )
             with self.assertRaises(AuthorizationError):
                 load_authorization(path)
+
+    def test_rejects_invalid_asset_id_and_json_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "authorization.json"
+            path.write_text("[]", encoding="utf-8")
+            with self.assertRaises(AuthorizationError):
+                load_authorization(path)
+            payload = json.loads(Path("examples/autorizacion-saneada.json").read_text(encoding="utf-8"))
+            payload["authorizedNetworks"][0]["assetId"] = "id con espacios"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaises(AuthorizationError):
+                load_authorization(path)
+
+    def test_live_scan_is_blocked_before_netsh_without_permission_id(self):
+        with patch.dict("os.environ", {"WIFIAUDIT_API_TOKEN": "test-token-with-at-least-32-characters"}), \
+                patch("motor_wifi.cli.run_netsh_scan") as scan:
+            result = main(["--authorization", "examples/autorizacion-saneada.json"])
+        self.assertEqual(2, result)
+        scan.assert_not_called()
+
+    def test_fixture_is_synthetic_and_deduplicated(self):
+        allowed = load_authorization("examples/autorizacion-saneada.json")
+        records = discover_authorized_networks(self.raw + self.raw, allowed, source="synthetic")
+        self.assertEqual(1, len(records))
+        payload = records[0].to_dict()
+        self.assertEqual("synthetic", payload["source"])
+        self.assertNotIn("passiveAuthorizationId", payload)
+
+    def test_detected_payload_carries_permission_for_backend(self):
+        allowed = load_authorization("examples/autorizacion-saneada.json")
+        authorized = [replace(allowed[0], passive_authorization_id="synthetic-permission-id")]
+        payload = discover_authorized_networks(self.raw, authorized, source="detected")[0].to_dict()
+        self.assertEqual("synthetic-permission-id", payload["passiveAuthorizationId"])
+        self.assertEqual("detected", payload["source"])
+        self.assertNotIn("createdAt", payload)
 
 
 if __name__ == "__main__":

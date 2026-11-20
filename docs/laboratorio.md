@@ -59,7 +59,7 @@ PC Windows -> adaptador WiFi -> router propio/de laboratorio
 parser netsh -> filtro SSID+BSSID -> observación con assetId opaco
                                       |
                                       v
-                              API de Daniel (integración posterior)
+                              API local: validar permiso y guardar medición
 ```
 
 El BSSID solo se usa localmente para comprobar el alcance y no se serializa en la salida.
@@ -68,9 +68,12 @@ El `assetId` lo asigna el registro de autorización y es la identidad estable qu
 ## Registro de autorización
 
 La autorización real no se versiona. Debe existir localmente antes de ejecutar un escaneo y
-contener: confirmación booleana, responsable que autoriza, fecha, vigencia, alcance `passiveDiscovery`, `assetId`,
-SSID y BSSID de cada radio propio. `examples/autorizacion-saneada.json` documenta únicamente
-la estructura con datos sintéticos.
+contener: confirmación booleana, alcance `passiveDiscovery`, `assetId`, SSID y BSSID de
+cada radio propio, y el `passiveAuthorizationId` expedido por la API. El backend
+conserva operador, concesión, vencimiento y revocación; el motor consulta su validez
+antes de ejecutar `netsh`. La identidad del autorizador y la referencia del acuerdo
+quedan en la evidencia privada del laboratorio. `examples/autorizacion-saneada.json`
+usa datos sintéticos y solo sirve para `--input`.
 
 Confirmación humana pendiente:
 

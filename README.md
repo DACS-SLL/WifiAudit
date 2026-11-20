@@ -10,29 +10,120 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 
 ## Estado
 
-Esta rama prepara EP1–EP3 para revisión: inventario saneado del laboratorio, descubrimiento
-pasivo limitado a radios autorizados y extracción de estándar WiFi, seguridad, canal, señal y
-cifrado. La enumeración real sigue pendiente de autorización y de repetir la compatibilidad
-fuera de la sesión restringida; no se presenta como completada.
+DC1, DC2 y DC3 quedaron revisados por Daniel e integrados en `main` mediante el PR #1.
+AM1–AM3 ya está integrado: prototipo de demostración e interfaz para inventario,
+permiso de evaluación e historial del backend local. El motor EP1–EP3 se prepara en
+su rama para revisión y todavía no está integrado en `main`.
+La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
+de señal y fechas de medición y almacenamiento independientes. Los permisos de
+descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
+
+La evaluación usa metadatos manuales o sintéticos. No realiza capturas ni pruebas de
+contraseñas. `completed` significa evaluación terminada, no red segura.
 
 La planificación y sus documentos se mantienen en [base_trabajo_ciber](https://github.com/DACS-SLL/base_trabajo_ciber).
 
-## Revisar EP1–EP3
+## Empezar por aquí
 
-- [Laboratorio y compatibilidad](docs/laboratorio.md)
-- [Descubrimiento autorizado](docs/pruebas/ep2-descubrimiento.md)
-- [Contrato y evidencia de protocolos](docs/pruebas/protocolos.md)
-- [Cambios solicitados a DC1–DC3](docs/revision-dc1-dc3.md)
+- [Guía de Daniel, tarea por tarea](docs/daniel-paso-a-paso.md)
+- [Contrato API](docs/contrato-api.md) y [OpenAPI](docs/openapi.json)
+- [Modelo de datos](docs/modelo-datos.md) y [reglas de seguridad](docs/reglas-seguridad.md)
+- [Reporte de verificación DC1–DC3](docs/pruebas/dc1-dc3.md)
+- [Integración de interfaz AM2–AM3](docs/api/contrato-am2.md)
+- [Motor EP1–EP3 y permisos previos al escaneo](docs/pruebas/ep2-descubrimiento.md)
 
-No hay dependencias externas. En PowerShell:
+## Instalar y comprobar en Windows
+
+Requiere Python 3.14. Ejecutar en PowerShell desde la carpeta de este repositorio:
 
 ```powershell
-python -m unittest discover -s tests -v
-python -m motor_wifi --authorization examples/autorizacion-saneada.json --input examples/netsh-redes-saneadas.txt
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m scripts.demo_backend
 ```
 
-Para una prueba real, mantener el JSON de autorización fuera de Git y omitir `--input`.
-El motor no conecta a redes, no captura tráfico y no prueba contraseñas.
+La demostración crea datos temporales, comprueba rechazo sin permiso, concede permiso,
+evalúa y verifica recuperación tras recrear la aplicación. Elimina su base temporal
+al terminar y no deja servidor abierto. Esperar `sameResultAfterRestart: true`.
+
+## Iniciar la API solo cuando la necesites
+
+```powershell
+$env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(32))')
+.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+```
+
+El token queda en la sesión de PowerShell, no en un archivo. Para usarlo desde otra
+terminal, transferirlo localmente de forma privada; no publicarlo ni pegarlo en Git.
+El servidor se detiene con `Ctrl+C`. Regenerar el token no borra los datos.
+
+La documentación interactiva está en `http://127.0.0.1:8000/docs`; Authorize permite
+introducir el token para probar rutas de datos. `/health` y el esquema no requieren token.
+La base persiste en `data/wifiaudit.db`; puede cambiarse con `WIFIAUDIT_DB_PATH`.
+Una base creada con el esquema 0.1 se bloquea; respáldala y acuerda una migración
+explícita antes de reutilizar datos reales. Para ejemplos prescindibles usa una base nueva.
+No publicar esta API local en Vercel ni exponerla en una interfaz pública.
+
+## Interfaz de Álvaro
+
+Para recorrer el prototipo sintético, abre `prototipo/index.html` como archivo. La
+insignia **API SIMULADA** indica que los datos, permisos y resultados son ejemplos.
+Los módulos no acreditan por sí solos los 15 requisitos funcionales.
+
+Para conectar la interfaz al backend local, abre **dos terminales PowerShell** desde
+esta carpeta. En cada una configura el **mismo** `WIFIAUDIT_API_TOKEN` de al menos
+32 caracteres; guárdalo solo en la sesión, nunca en el repositorio ni en una URL.
+En la primera inicia la API como se indica arriba. En la segunda ejecuta:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.serve_frontend
+```
+
+Abre `http://127.0.0.1:8765`. La insignia **API LOCAL** indica que inventario,
+permisos de evaluación y auditorías proceden del backend. El proxy local añade el
+token al reenviar `/api/v1/*`; el navegador no lo recibe. Si la API falla, la pantalla
+oculta los datos anteriores y ofrece reintentar. El modo local no crea observaciones,
+no realiza capturas WiFi ni permite operaciones sin ruta oficial. Para ver datos,
+registra una observación manual o sintética con la API siguiendo
+[el contrato](docs/contrato-api.md). Un permiso creado en la interfaz se conserva
+solo durante esa pestaña; tras recargar debe confirmarse otra vez.
+
+Prueba básica del adaptador y la estructura de interfaz:
+
+```powershell
+node prototipo/tests/funcional-basico.js
+node prototipo/tests/contrato-api.js
+node prototipo/tests/interfaz-local.js
+.\.venv\Scripts\python.exe -m scripts.demo_frontend_backend
+```
+
+## Motor WiFi EP1–EP3
+
+El ejemplo saneado no consulta el adaptador ni la API y produce observaciones `synthetic`:
+
+```powershell
+.\.venv\Scripts\python.exe -m motor_wifi --authorization examples/autorizacion-saneada.json --input examples/netsh-redes-saneadas.txt
+```
+
+Para un escaneo real, registra primero un permiso `passiveDiscovery` por `assetId` en la
+API local, guarda su `id` como `passiveAuthorizationId` en el archivo privado de cada
+radio y configura el mismo `WIFIAUDIT_API_TOKEN` del servidor. El motor consulta la
+vigencia de todos los permisos antes de ejecutar `netsh`; si falta la API, el token o
+un permiso válido, cancela la operación. Consulta [EP1](docs/laboratorio.md) y
+[EP2](docs/pruebas/ep2-descubrimiento.md) para el alcance y las condiciones de laboratorio.
+
+Las observaciones reales salen con `source=detected` y `passiveAuthorizationId` para
+`POST /api/v1/networks`. El backend vuelve a validar el permiso al guardarlas y genera
+`createdAt`; el motor solo proporciona `observedAt`. El BSSID se usa para filtrar
+localmente y nunca se envía a la API.
+
+## Documentación de entrega
+
+El [manual de usuario](docs/manual/README.md) lo prepara Álvaro. La
+[memoria técnico descriptiva](docs/memoria/memoria-tecnica.md) la consolida Daniel con
+aportes de los tres. Deben acompañar la candidata del 1/12 y entrega del 4/12.
+Declarar asistencia de IA en [el registro](docs/registro-ia.md).
 
 ## Convenciones de commits
 

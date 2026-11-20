@@ -24,6 +24,8 @@ def load_authorization(path: str | Path) -> list[AuthorizedNetwork]:
     except (OSError, json.JSONDecodeError) as error:
         raise AuthorizationError("No se pudo leer el registro local de autorización.") from error
 
+    if not isinstance(payload, dict):
+        raise AuthorizationError("El registro de autorización debe ser un objeto JSON.")
     if payload.get("scope") != "passiveDiscovery":
         raise AuthorizationError("La autorización debe tener alcance passiveDiscovery.")
     if payload.get("confirmed") is not True:
@@ -40,12 +42,16 @@ def load_authorization(path: str | Path) -> list[AuthorizedNetwork]:
         asset_id = str(entry.get("assetId", "")).strip()
         ssid = str(entry.get("ssid", "")).strip()
         bssid = _normalize_bssid(str(entry.get("bssid", "")))
-        if not asset_id or len(asset_id) > 80 or not ssid or len(ssid) > 120:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", asset_id) or not ssid or len(ssid) > 120:
             raise AuthorizationError("assetId y ssid son obligatorios y deben respetar sus límites.")
+        permission_id = entry.get("passiveAuthorizationId")
+        if permission_id is not None and (not isinstance(permission_id, str) or not permission_id.strip()):
+            raise AuthorizationError("passiveAuthorizationId debe ser un identificador no vacío.")
         if asset_id in seen_ids:
             raise AuthorizationError("Cada assetId autorizado debe ser único.")
         seen_ids.add(asset_id)
-        authorized.append(AuthorizedNetwork(asset_id=asset_id, ssid=ssid, bssid=bssid))
+        authorized.append(AuthorizedNetwork(asset_id=asset_id, ssid=ssid, bssid=bssid,
+                                            passive_authorization_id=permission_id))
     return authorized
 
 
@@ -53,16 +59,27 @@ def discover_authorized_networks(
     raw_networks: list[RawNetwork],
     authorized_networks: list[AuthorizedNetwork],
     observed_at: str | None = None,
+    *,
+    source: str,
 ) -> list[NetworkObservation]:
     """Filtra antes de serializar para no exponer redes ajenas al alcance."""
+
+    if source not in {"synthetic", "detected"}:
+        raise ValueError("El origen debe ser synthetic o detected.")
+    if source == "detected" and any(not item.passive_authorization_id for item in authorized_networks):
+        raise AuthorizationError("Una observación detected requiere passiveAuthorizationId.")
 
     authorization = {(item.ssid, item.bssid): item for item in authorized_networks}
     timestamp = observed_at or utc_now()
     observations: list[NetworkObservation] = []
+    seen: set[str] = set()
     for raw in raw_networks:
         allowed = authorization.get((raw.ssid, raw.bssid))
         if allowed is None:
             continue
+        if allowed.asset_id in seen:
+            continue
+        seen.add(allowed.asset_id)
         observations.append(
             NetworkObservation(
                 asset_id=allowed.asset_id,
@@ -75,6 +92,8 @@ def discover_authorized_networks(
                 signal_percent=raw.signal_percent,
                 signal_dbm=None,
                 observed_at=timestamp,
+                source=source,
+                passive_authorization_id=allowed.passive_authorization_id if source == "detected" else None,
             )
         )
     return observations

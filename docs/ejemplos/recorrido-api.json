@@ -1,0 +1,76 @@
+{
+  "dataType": "synthetic",
+  "network": {
+    "assetId": "lab-radio-demo",
+    "ssid": "Laboratorio sintético DC3",
+    "channel": 6,
+    "signalPercent": 74,
+    "signalDbm": null,
+    "wifiStandard": "802.11ax",
+    "securityProtocol": "WPA2",
+    "cipher": "CCMP",
+    "authentication": "PSK",
+    "observedAt": "2026-11-19T23:30:39.721506Z",
+    "createdAt": "2026-11-19T23:30:39.726277Z",
+    "source": "synthetic",
+    "note": ""
+  },
+  "rejectedWithoutPermission": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "authorization_invalid",
+        "message": "El permiso no es válido para este radio u operación."
+      }
+    }
+  },
+  "authorization": {
+    "id": "a8c015ba-3d14-435d-a2a4-791297cd4f1d",
+    "assetId": "lab-radio-demo",
+    "actorName": "Operador de demostración",
+    "scope": "configurationAssessment",
+    "grantedAt": "2026-11-19T23:30:39.741533+00:00",
+    "expiresAt": "2026-11-20T00:30:39.741533+00:00",
+    "revokedAt": null
+  },
+  "audit": {
+    "id": "cedb0c51-9950-47c9-a4db-4105a442776c",
+    "assetId": "lab-radio-demo",
+    "authorizationId": "a8c015ba-3d14-435d-a2a4-791297cd4f1d",
+    "operation": "configurationAssessment",
+    "status": "completed",
+    "startedAt": "2026-11-19T23:30:39.748905+00:00",
+    "finishedAt": "2026-11-19T23:30:39.749159+00:00",
+    "durationMs": 0.223,
+    "networkSnapshot": {
+      "assetId": "lab-radio-demo",
+      "ssid": "Laboratorio sintético DC3",
+      "channel": 6,
+      "signalPercent": 74,
+      "signalDbm": null,
+      "wifiStandard": "802.11ax",
+      "securityProtocol": "WPA2",
+      "cipher": "CCMP",
+      "authentication": "PSK",
+      "observedAt": "2026-11-19T23:30:39.721506Z",
+      "createdAt": "2026-11-19T23:30:39.726277Z",
+      "source": "synthetic",
+      "note": ""
+    },
+    "result": {
+      "level": "review",
+      "explanation": "Se declara WPA2 con CCMP; estos datos no bastan para aprobar la seguridad.",
+      "ruleId": "R04",
+      "rulesVersion": "2.0.0",
+      "recommendations": [
+        "Verificar autenticación, firmware, PMF, WPS y política de contraseñas con evidencia adicional."
+      ],
+      "limitations": [
+        "Evalúa únicamente los metadatos suministrados; no verifica su origen ni realiza captura inalámbrica.",
+        "No mide fortaleza de contraseña ni garantiza ausencia de vulnerabilidades o suplantación.",
+        "No comprueba firmware, PMF, WPS ni políticas de acceso; requieren evidencia adicional."
+      ]
+    }
+  },
+  "sameResultAfterRestart": true
+}

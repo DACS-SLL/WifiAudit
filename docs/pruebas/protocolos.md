@@ -18,10 +18,13 @@ Cada observación representa un radio autorizado y entrega JSON en lowerCamelCas
 | `signalPercent` | entero o `null`, `%` | Calidad que informa `netsh`, rango 0–100 |
 | `signalDbm` | número o `null`, dBm | Reservado para fuentes que midan dBm; `netsh` lo deja `null` |
 | `observedAt` | fecha ISO 8601 UTC | Instante de la observación |
-| `source` | `detected` | Origen del dato |
+| `source` | `synthetic` o `detected` | Fixture con `--input` o escaneo real |
+| `passiveAuthorizationId` | texto, solo `detected` | Permiso validado por la API antes de escanear y al guardar |
+| `note` | texto | Vacío por defecto; campo del contrato 0.2 |
 
 No se convierte porcentaje a dBm porque no existe una equivalencia universal y verificable.
 Tampoco se incluye BSSID en la salida pública.
+`createdAt` lo genera exclusivamente el backend al guardar la observación.
 
 ## Resultado esperado y obtenido
 
