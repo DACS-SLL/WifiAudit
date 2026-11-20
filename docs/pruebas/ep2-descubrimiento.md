@@ -2,9 +2,11 @@
 
 ## Alcance
 
-El módulo ejecuta una enumeración pasiva con `netsh`, interpreta salida en español o inglés
+El módulo consulta redes visibles con `netsh`, interpreta salida en español o inglés
 y filtra por la pareja exacta SSID+BSSID del registro local. Solo después del filtro crea el
 JSON público. No conecta, desconecta, captura tráfico ni prueba contraseñas.
+El alcance contractual del permiso se llama `passiveDiscovery`; esta denominación no
+acredita que el adaptador no emita tramas durante la búsqueda administrada por Windows.
 
 ## Ejecución segura
 

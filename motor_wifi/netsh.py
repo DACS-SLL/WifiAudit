@@ -133,7 +133,7 @@ def parse_netsh_networks(output: str) -> list[RawNetwork]:
 
 
 def run_netsh_scan(timeout_seconds: int = 20) -> str:
-    """Ejecuta descubrimiento pasivo. No conecta, desconecta ni modifica redes."""
+    """Enumera redes visibles. No conecta, desconecta ni modifica perfiles."""
 
     creation_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
