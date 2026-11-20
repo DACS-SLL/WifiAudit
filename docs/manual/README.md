@@ -1,12 +1,73 @@
-# Manual de usuario · entrega pendiente
+# Manual de usuario — WiFiAudit
 
-Responsable: Álvaro Machaca, con revisión de Daniel. Borrador al 20/11,
-candidata al 01/12 y final al 04/12/2026.
+**Estado:** borrador AM4 · 20/11/2026
 
-Usar la plantilla de `base_trabajo_ciber/docs/07-manual-usuario-plantilla.md`.
-Incluir instalación, requisitos, inicio, autorización por red, inventario, evaluación,
-operaciones disponibles, historial, informes y solución de problemas, con capturas
-de la versión integrada y limitaciones reales.
+**Responsable:** Álvaro Machaca
+**Alcance:** interfaz local conectada a la API 0.2 para inventario, autorización de evaluación e historial de auditorías.
 
-Este archivo identifica la entrega; no es un manual terminado. Para instalar
-y probar el backend provisional consultar el README de este repositorio.
+## 1. Antes de empezar
+
+WiFiAudit está diseñado únicamente para radios y laboratorios propios autorizados. La interfaz no captura contraseñas, no prueba claves y no sustituye las validaciones del backend ni los permisos de laboratorio.
+
+Para la integración local se requiere Python 3.13 o posterior y las dependencias del repositorio. Desde la raíz del proyecto:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+$env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(32))')
+.\.venv\Scripts\python.exe -m scripts.serve_frontend
+```
+
+Abre la dirección local que informe el servidor, normalmente `http://127.0.0.1:8765`. El proxy local mantiene el token fuera del navegador. No abras el archivo HTML directamente cuando necesites datos reales del backend.
+
+## 2. Identificar el modo de datos
+
+La etiqueta superior comunica el origen de la información:
+
+- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.2.
+- **API SIMULADA:** datos de demostración del prototipo. No son resultados reales.
+- **API SIN CONEXIÓN:** el backend no respondió; la pantalla elimina los datos anteriores para no presentarlos como actuales.
+
+## 3. Inventario
+
+Abre **Inventario** para consultar la última observación de cada `assetId`. La tabla muestra SSID saneado, estándar Wi‑Fi, protocolo, cifrado, autenticación, canal, señal, hora observada, hora de registro y fuente.
+
+La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte entre ambas medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles; no se agregan datos simulados en el modo local.
+
+## 4. Autorización por radio
+
+1. Selecciona un radio desde el inventario.
+2. En **Autorización**, escribe el nombre del operador que declara el permiso.
+3. Indica una vigencia entre 1 y 1440 minutos.
+4. Marca la confirmación de propiedad y permiso.
+5. Registra el permiso.
+
+El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios.
+
+## 5. Evaluación de seguridad
+
+En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado `completed` indica que la evaluación terminó; no significa que la red sea segura.
+
+Esta versión no ofrece pruebas activas, cancelación ni captura inalámbrica. Esas opciones deben mostrarse como **Pendiente de ruta backend** hasta que exista una ruta oficial.
+
+## 6. Historial y detalle de auditorías
+
+Abre **Historial de auditorías** para consultar los registros persistidos por el backend. Cada entrada conserva el radio, fechas, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
+
+Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
+
+## 7. Mensajes y solución de problemas
+
+| Mensaje | Qué significa | Acción recomendada |
+|---|---|---|
+| No hay redes disponibles | El backend respondió con una lista vacía. | Registra una observación autorizada o confirma el entorno seleccionado. |
+| API SIN CONEXIÓN | No se pudo llegar al proxy o backend local. | Inicia el backend y proxy; luego pulsa Actualizar. |
+| El permiso no es válido | El permiso falta, venció, fue revocado o pertenece a otro radio/alcance. | Registra un permiso válido para el radio seleccionado. |
+| Origen no permitido | La solicitud no vino del frontend local autorizado. | Usa `http://127.0.0.1:8765`; no publiques el backend local. |
+
+## 8. Limitaciones conocidas
+
+- Solo existen rutas reales para inventario, autorización de evaluación y auditorías completadas.
+- Las pruebas activas y su cancelación permanecen pendientes de una ruta backend.
+- Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
+- No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
