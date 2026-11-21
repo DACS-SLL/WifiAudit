@@ -12,6 +12,18 @@ class ScanUnavailableError(RuntimeError):
     pass
 
 
+def _decode_netsh_output(value: bytes) -> str:
+    """Prefiere UTF-8 moderno y conserva compatibilidad con consolas OEM heredadas."""
+
+    encodings = ("utf-8-sig", locale.getpreferredencoding(False), "cp850")
+    for encoding in dict.fromkeys(encodings):
+        try:
+            return value.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return value.decode(locale.getpreferredencoding(False), errors="replace")
+
+
 def _plain(value: str) -> str:
     decomposed = unicodedata.normalize("NFKD", value)
     return "".join(char for char in decomposed if not unicodedata.combining(char)).strip().lower()
@@ -141,8 +153,6 @@ def run_netsh_scan(timeout_seconds: int = 20) -> str:
             ["netsh", "wlan", "show", "networks", "mode=bssid"],
             capture_output=True,
             check=False,
-            encoding=locale.getpreferredencoding(False),
-            errors="replace",
             timeout=timeout_seconds,
             creationflags=creation_flags,
         )
@@ -151,4 +161,4 @@ def run_netsh_scan(timeout_seconds: int = 20) -> str:
 
     if completed.returncode != 0:
         raise ScanUnavailableError("netsh no pudo enumerar redes WiFi; revisa el adaptador y el servicio WLAN.")
-    return completed.stdout
+    return _decode_netsh_output(completed.stdout)

@@ -8,7 +8,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 from motor_wifi.discovery import AuthorizationError, discover_authorized_networks, load_authorization
-from motor_wifi.netsh import parse_netsh_networks
+from motor_wifi.netsh import _decode_netsh_output, parse_netsh_networks
 from motor_wifi.netsh import ScanUnavailableError, run_netsh_scan
 from motor_wifi.cli import main
 from motor_wifi.permissions import SubmissionError, submit_observations
@@ -44,6 +44,11 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual("CCMP", network.cipher)
         self.assertEqual(36, network.channel)
         self.assertEqual(74, network.signal_percent)
+
+    def test_decodes_utf8_netsh_labels_on_windows(self):
+        decoded = _decode_netsh_output("Autenticación : WPA3-Personal\nSeñal : 88%".encode("utf-8"))
+        self.assertIn("Autenticación", decoded)
+        self.assertIn("Señal", decoded)
 
     def test_filters_unauthorized_before_serialization(self):
         with tempfile.TemporaryDirectory() as directory:
