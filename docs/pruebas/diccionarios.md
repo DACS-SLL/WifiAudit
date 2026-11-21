@@ -2,10 +2,9 @@
 
 Fecha: 21/11/2026. Responsable y revisor: Daniel Casas. Rama: `feat/backendDc4`.
 Esta fase usa datos sintéticos y no consulta adaptadores ni ejecuta pruebas WiFi.
-La primera ejecución de la suite completa tuvo 45 casos aprobados y un fallo en
-una prueba nueva por una cabecera `Content-Type` errónea del propio test; la cabecera
-se corrigió. La repetición de ese caso sigue pendiente porque la revisión automática
-del entorno bloqueó la ejecución por límite de uso, no por una alerta de seguridad.
+La ejecución final de la suite completa aprobó **46 pruebas**; persiste un aviso de
+deprecación del cliente de pruebas FastAPI/Starlette. La primera ejecución había
+fallado por una cabecera `Content-Type` errónea del propio test, corregida y repetida.
 
 ## Comportamiento implementado
 
