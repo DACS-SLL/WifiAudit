@@ -1,7 +1,8 @@
 # DC4 · Propuesta de contrato para pruebas controladas
 
 **Fecha:** 21/11/2026. **Responsable y revisor:** Daniel Casas.
-**Estado:** propuesta para acordar con Enyelbert y Álvaro; no habilita ejecución real.
+**Estado:** Daniel aprobó los dos alcances y límites iniciales. Falta acordar la
+referencia de evidencia EP4 y la retención. No habilita ejecución real.
 **Base:** contrato API 0.2 integrado en `main`, plan DC4 y RF05–RF08.
 
 ## Situación y límite actual
@@ -13,7 +14,7 @@ acceso al servicio; los permisos por radio son independientes. Enyelbert aún de
 aportar equipo compatible, autorización específica y evidencia de EP4. Hasta entonces,
 la interfaz debe mostrar esas operaciones como pendientes, sin simular éxito real.
 
-## Decisión propuesta: permisos y alcance
+## Decisión confirmada: permisos y alcance
 
 Mantener `passiveDiscovery` y `configurationAssessment` sin cambios. Para operaciones
 nuevas, proponer **dos alcances separados**:
@@ -30,13 +31,14 @@ rechazar permiso ausente, vencido, revocado, de otro radio o alcance **antes** d
 crear trabajo. El adaptador o ejecutor también comprobará el permiso justo antes de
 actuar. Una revocación durante la operación solicitará cancelación.
 
-## Decisión propuesta: recursos de API 0.3
+## Recursos de API 0.3
 
-Esta ampliación requiere versión 0.3 de contrato y OpenAPI. No se reutiliza
+La gestión de diccionarios está implementada en esta rama; las rutas de trabajos
+siguen propuestas. No se reutiliza
 `POST /audits` para trabajos activos; seguirá representando la evaluación de
 configuración síncrona ya integrada.
 
-| Ruta propuesta | Función | Regla principal |
+| Ruta (implementada o propuesta) | Función | Regla principal |
 | --- | --- | --- |
 | `POST /dictionaries` | Registrar un archivo de ensayo local | Aceptar UTF-8, máximo 64 KiB y 1–1000 entradas; rechazar vacío, binario y líneas >128 caracteres; sin ruta arbitraria del cliente |
 | `GET /dictionaries` | Listar solo metadatos | ID opaco, nombre, tamaño, cantidad, hash, fecha y disponibilidad; nunca palabras |
@@ -50,7 +52,7 @@ Los IDs son opacos. El hash permite comprobar integridad, no autoriza el conteni
 Los errores siguen `{error:{code,message}}` y los campos JSON siguen lowerCamelCase.
 La UI debe distinguir trabajos `synthetic` de trabajos con evidencia real.
 
-## Ciclo de vida y límites
+## Ciclo de vida y límites aprobados
 
 `pending → running → completed | cancelled | timedOut | failed`.
 Desde `pending` puede pasar directamente a `cancelled` o `failed`. Una solicitud de
@@ -59,7 +61,7 @@ debe reconocerla y finalizar como `cancelled`. Un límite de tiempo se aplica ta
 al ejecutor como al registro del estado; no se afirma éxito por ausencia de error.
 Una solicitud repetida de cancelación devuelve el estado actual sin duplicar trabajo.
 
-Propuesta de límites iniciales del MVP: **1 trabajo activo por radio**, duración
+Límites iniciales aprobados del MVP: **1 trabajo activo por radio**, duración
 máxima configurable entre **1 y 10 minutos**, archivo de ensayo máximo **64 KiB**.
 No habrá reintento automático. Un proceso interrumpido no debe reaparecer como
 `running` tras reiniciar el servidor: se registra `failed` con causa saneada.
@@ -79,14 +81,9 @@ No habrá reintento automático. Un proceso interrumpido no debe reaparecer como
 
 ## Decisiones que Daniel debe cerrar con el equipo
 
-1. ¿Se adoptan los dos alcances propuestos o el laboratorio exige permisos aún
-   más específicos por sesión y cliente? Elegir un solo alcance daría más autoridad
-   de la necesaria a una operación.
-2. ¿Qué referencia privada, producida por EP4, demuestra que la evidencia pertenece
+1. ¿Qué referencia privada, producida por EP4, demuestra que la evidencia pertenece
    al mismo `assetId`, cliente y sesión? Sin esa relación DC5 no puede ejecutarse.
-3. ¿Los límites propuestos (64 KiB, 1000 entradas, 10 minutos, un trabajo por radio)
-   caben en el equipo de laboratorio y en el plazo del proyecto?
-4. ¿Qué política de retención aplica a diccionarios y evidencia privada al terminar
+2. ¿Qué política de retención aplica a diccionarios y evidencia privada al terminar
    la demostración? Registrar responsable y plazo de eliminación.
 
 La entrega DC4 puede aprobarse parcialmente como preparación técnica y validación

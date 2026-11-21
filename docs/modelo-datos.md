@@ -1,7 +1,7 @@
-# DC1 · Modelo de datos 0.2
+# DC4 · Modelo de datos 0.3 en preparación
 
 Responsable: Daniel Casas. Revisado e integrado mediante el PR #1. El [modelo anterior](modelo-datos-v01.md)
-queda archivado. SQLite local con `PRAGMA user_version=2` y claves foráneas activas.
+queda archivado. SQLite local con `PRAGMA user_version=3` y claves foráneas activas.
 
 | Tabla | Llave | Función |
 | --- | --- | --- |
@@ -9,17 +9,24 @@ queda archivado. SQLite local con `PRAGMA user_version=2` y claves foráneas act
 | `observations` | UUID interno | Cada medición del activo, con dos señales, dos fechas, estándar y seguridad separados |
 | `authorizations` | UUID interno | Permiso por `assetId`, alcance, actor declarado, concesión, vencimiento y revocación |
 | `audits` | UUID interno | Referencia activo, observación y permiso; snapshot y reglas versionadas |
+| `dictionaries` | UUID interno | Contenido privado de ensayo y metadatos; retiro lógico con `removedAt` y `content=NULL` |
 
 Una observación nueva no sobreescribe otra. El inventario toma la más reciente según
 `observedAt`, luego `createdAt`. Una auditoría conserva la observación exacta que evaluó.
 Las inserciones y comprobaciones de permiso se realizan en una transacción; fallos y
-rechazos no dejan auditorías parciales. No se guardan claves WiFi ni capturas.
+rechazos no dejan auditorías parciales. No se guardan capturas ni claves recuperadas.
+Los conjuntos de ensayo se almacenan solo en la base privada y no se devuelven por API.
 
 Una base con esquema 1 **no se transforma automáticamente** porque sus IDs anteriores
 no permiten deducir con seguridad un `assetId` real. El programa se niega a abrirla.
 Respaldar la base y acordar un mapeo explícito antes de migrar datos reales. Si solo
 contenía ejemplos sintéticos prescindibles, usar una base nueva con consentimiento del
 responsable. La ruta por defecto es `data/wifiaudit.db`, fuera de Git.
+
+Una base de esquema 2 se migra automáticamente a 3 conservando observaciones y
+auditorías. Respaldar primero cualquier base real. No existe migración inversa.
+El contenido retirado puede permanecer en WAL o respaldos privados hasta su
+eliminación controlada.
 
 Esta implementación local no incluye cuentas multiusuario, servicio público, control de
 identidad del autorizador ni integración física del motor. Esas condiciones deben cerrarse

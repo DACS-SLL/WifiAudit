@@ -33,7 +33,23 @@ CREATE TABLE audits (
     FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
 );
 CREATE INDEX audits_asset_date ON audits(assetId, startedAt);
-PRAGMA user_version = 2;
+CREATE TABLE dictionaries (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, byteSize INTEGER NOT NULL,
+    entryCount INTEGER NOT NULL, sha256 TEXT NOT NULL, createdAt TEXT NOT NULL,
+    removedAt TEXT, content BLOB
+);
+CREATE INDEX dictionaries_active_date ON dictionaries(removedAt, createdAt DESC);
+PRAGMA user_version = 3;
+"""
+
+MIGRATE_V2_TO_V3 = """
+CREATE TABLE dictionaries (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, byteSize INTEGER NOT NULL,
+    entryCount INTEGER NOT NULL, sha256 TEXT NOT NULL, createdAt TEXT NOT NULL,
+    removedAt TEXT, content BLOB
+);
+CREATE INDEX dictionaries_active_date ON dictionaries(removedAt, createdAt DESC);
+PRAGMA user_version = 3;
 """
 
 
@@ -45,8 +61,10 @@ class Database:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-            elif version != 2:
-                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 2.")
+            elif version == 2:
+                connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V2_TO_V3 + "\nCOMMIT;")
+            elif version != 3:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 3.")
 
     @contextmanager
     def connect(self, write=False):
