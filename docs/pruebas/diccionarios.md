@@ -2,9 +2,10 @@
 
 Fecha: 21/11/2026. Responsable y revisor: Daniel Casas. Rama: `feat/backendDc4`.
 Esta fase usa datos sintéticos y no consulta adaptadores ni ejecuta pruebas WiFi.
-La ejecución final de la suite completa aprobó **46 pruebas**; persiste un aviso de
-deprecación del cliente de pruebas FastAPI/Starlette. La primera ejecución había
-fallado por una cabecera `Content-Type` errónea del propio test, corregida y repetida.
+Tras integrar EP1–EP3 del PR #4, la suite completa aprobó **64 pruebas** el
+21/11/2026; persiste un aviso de deprecación del cliente de pruebas
+FastAPI/Starlette. El OpenAPI exportado se regeneró para incluir la ruta de
+consulta de vigencia incorporada por el motor.
 
 ## Comportamiento implementado
 
@@ -41,3 +42,8 @@ Ejecutar desde la raíz con el entorno instalado:
 El retiro lógico no garantiza borrado forense de páginas SQLite, WAL ni respaldos.
 La referencia de evidencia EP4, el ejecutor real y la política de retención son
 dependencias pendientes; ver [decisiones DC4](../decisiones-dc4.md).
+
+También pasaron las tres comprobaciones Node del prototipo y el recorrido local
+`python -m scripts.demo_frontend_backend`: inventario vacío, alta de observación,
+rechazo 403 sin permiso, evaluación autorizada, historial y rechazo de origen ajeno.
+Este recorrido usa datos sintéticos y no acredita captura ni prueba de credenciales.

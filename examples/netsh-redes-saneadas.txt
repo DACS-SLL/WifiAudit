@@ -1,0 +1,20 @@
+Nombre de interfaz: Wi-Fi
+Actualmente hay 2 redes visibles.
+
+SSID 1 : LABORATORIO-DEMO
+    Tipo de red             : Infraestructura
+    Autenticación           : WPA3-Personal
+    Cifrado                 : CCMP
+    BSSID 1                 : 02:11:22:33:44:55
+         Señal              : 74%
+         Tipo de radio      : 802.11ax
+         Canal              : 36
+
+SSID 2 : RED-FUERA-DE-ALCANCE
+    Tipo de red             : Infraestructura
+    Autenticación           : WPA2-Personal
+    Cifrado                 : CCMP
+    BSSID 1                 : 02:aa:bb:cc:dd:ee
+         Señal              : 51%
+         Tipo de radio      : 802.11n
+         Canal              : 6

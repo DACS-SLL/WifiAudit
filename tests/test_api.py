@@ -36,6 +36,17 @@ def permit(client, asset="lab-radio-01", scope="configurationAssessment"):
     return response.json()["id"]
 
 
+def test_passive_permission_preflight_uses_backend_revocation(service):
+    client, _, _ = service
+    permission = permit(client, scope="passiveDiscovery")
+    route = f"/api/v1/authorizations/{permission}/validity"
+    query = {"assetId": "lab-radio-01", "scope": "passiveDiscovery"}
+    assert client.get(route, params=query).status_code == 200
+    assert client.get(route, params={**query, "assetId": "another-radio"}).status_code == 403
+    assert client.post(f"/api/v1/authorizations/{permission}/revoke").status_code == 200
+    assert client.get(route, params=query).status_code == 403
+
+
 def audit(client, asset, permission):
     return client.post("/api/v1/audits", json={"assetId": asset, "authorizationId": permission})
 

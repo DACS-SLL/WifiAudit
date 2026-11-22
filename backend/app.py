@@ -255,6 +255,15 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
                                    (record["revokedAt"], identity))
         return record
 
+    @app.get(prefix + "/authorizations/{identity}/validity", response_model=Authorization,
+             dependencies=dependencies)
+    def check_authorization(identity: str, assetId: str,
+                            scope: str = "passiveDiscovery"):
+        if scope not in {"passiveDiscovery", "configurationAssessment"}:
+            fail(422, "invalid_scope", "El alcance solicitado no es válido.")
+        with database.connect() as connection:
+            return valid_authorization(connection, identity, assetId, scope, clock())
+
     @app.post(prefix + "/audits", response_model=Audit, status_code=201, dependencies=dependencies)
     def create_audit(body: AuditInput):
         with database.connect(write=True) as connection:
