@@ -26,6 +26,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         self.forward()
 
+    def do_DELETE(self):
+        self.forward()
+
     def forward(self):
         path = self.path
         if not (path == "/api/v1" or path.startswith("/api/v1/")):
@@ -50,13 +53,19 @@ class Handler(SimpleHTTPRequestHandler):
         if size > 65536:
             self.send_error(413)
             return
+        content_type = "application/json"
+        if self.command == "POST" and path.split("?", 1)[0] == "/api/v1/dictionaries":
+            content_type = self.headers.get("Content-Type", "")
+            if content_type.split(";", 1)[0].lower() != "text/plain":
+                self.send_error(415, "El diccionario debe ser texto UTF-8")
+                return
         body = self.rfile.read(size) if size else None
         connection = HTTPConnection(HOST, 8000, timeout=10)
         try:
             connection.request(self.command, path, body=body, headers={
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/json",
-                "Content-Type": "application/json",
+                "Content-Type": content_type,
             })
             response = connection.getresponse()
             data = response.read()

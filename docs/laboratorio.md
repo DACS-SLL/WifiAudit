@@ -1,7 +1,9 @@
 # EP1 · Laboratorio y arquitectura
 
 Responsable: Enyelbert Panta. Fecha de comprobación: 16/11/2026.
-Revisor asignado: Daniel Casas. Estado: **viable con condición; validación en vivo pendiente**.
+Revisor asignado: Daniel Casas. Este registro inicial fue **viable con condición**;
+la [validación en vivo saneada](../output/pdf/validacion_ep1_ep3_saneada.pdf) del
+21/11/2026 respaldó el cierre posterior de EP1–EP3 en el PR #4.
 
 Este documento no contiene claves, MAC reales, SSID reales, capturas ni identificadores
 del equipo. Los valores de red que aparecen en el repositorio son sintéticos.

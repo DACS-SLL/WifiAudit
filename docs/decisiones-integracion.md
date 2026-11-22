@@ -103,10 +103,11 @@ registra su auto revisión y decisión en el PR con la misma evidencia exigida a
 
 - Daniel: esquema/API/reglas 0.2 probados; las bases antiguas se bloquean con mensaje
   explícito. Si existen datos reales 0.1, requieren respaldo y mapeo manual antes de migrar.
-- Enyelbert: completar el registro privado de radios y autorizador, crear los permisos
-  `passiveDiscovery` en la API y probar compatibilidad en vivo. El motor ya comprueba
-  vigencia y revocación en el backend antes de consultar el adaptador.
+- Enyelbert: EP1–EP3 se integró mediante el PR #4 tras la validación en vivo
+  [saneada](../output/pdf/validacion_ep1_ep3_saneada.pdf). EP4 requiere una autorización
+  separada `controlledCapture`, equipo compatible y evidencia propia de captura.
 - Álvaro: AM1–AM3 está integrado; quedan el rediseño visual, la demostración manual
   completa y las rutas de los demás módulos.
-- Daniel: DC1–DC3 y AM1–AM3 quedaron revisados e integrados mediante PR #1 y #2.
-  Revisará EP1–EP3. El manual y la memoria deben describir la versión entregada.
+- Daniel: DC1–DC3, AM1–AM3 y EP1–EP3 quedaron integrados mediante PR #1, #2 y #4.
+  DC4 prepara diccionarios y estados; las rutas de trabajos siguen pendientes. El
+  manual y la memoria deben describir la versión entregada.

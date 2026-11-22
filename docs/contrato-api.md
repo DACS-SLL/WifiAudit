@@ -1,8 +1,10 @@
-# DC1 · Contrato oficial de API 0.2
+# DC4 · Contrato de API 0.3 en preparación
 
-Preparado por Daniel Casas el 19/11/2026 e integrado en main mediante el PR #1.
-La interfaz de Álvaro adapta AM2–AM3 a este contrato en su rama. La [versión anterior](contrato-api-v01.md)
-queda archivada para trazabilidad. Campos JSON lowerCamelCase y fechas ISO 8601 con zona.
+Preparado por Daniel Casas el 21/11/2026 en `feat/backendDc4`. La versión 0.2
+integrada en main queda [archivada](contrato-api-v02.md). Las rutas 0.2 siguen
+vigentes; esta rama añade gestión local de diccionarios. Los trabajos controlados
+se documentan como propuesta y no se ejecutan hasta validar EP4. Campos JSON
+lowerCamelCase y fechas ISO 8601 con zona.
 
 Base local: `http://127.0.0.1:8000/api/v1`. Todas las rutas de datos exigen
 `Authorization: Bearer <token local>`; `/health` no exige token. No poner el token
@@ -51,8 +53,10 @@ Las manuales/sintéticas históricas se admiten con su fecha original.
 {"assetId":"lab-radio-01","confirmed":true,"actorName":"Operador de prueba","scope":"configurationAssessment","validForMinutes":60}
 ```
 
-`scope` puede ser `passiveDiscovery` o `configurationAssessment`. El primero puede
-registrarse antes de la medición; el segundo exige una observación existente. La respuesta
+`scope` admite `passiveDiscovery`, `configurationAssessment`, `controlledCapture` y
+`controlledCredentialTest`. Solo el primero puede registrarse antes de la medición;
+los otros tres exigen una observación existente. Los alcances controlados todavía
+no disponen de rutas que ejecuten captura o prueba. La respuesta
 201 trae `id`, `assetId`, alcance, actor declarado, `grantedAt`, `expiresAt` y `revokedAt`.
 `actorName` es una declaración, no una identidad verificada. Vigencia 1–1440 minutos.
 `POST /authorizations/{id}/revoke` revoca sin borrar historial.
@@ -93,3 +97,32 @@ Los detalles internos y los valores sensibles no se reflejan en la respuesta.
 
 El [OpenAPI ejecutable](openapi.json) corresponde a este contrato y se verifica en CI.
 La [matriz de integración](decisiones-integracion.md) especifica responsables y evidencias.
+
+## DC4 · Diccionarios locales de ensayo
+
+Estas rutas requieren el mismo token local. Guardan el contenido únicamente en la
+base SQLite privada y devuelven metadatos; nunca devuelven entradas del diccionario.
+No inician captura ni pruebas de credenciales.
+
+| Ruta | Solicitud / respuesta |
+| --- | --- |
+| POST `/dictionaries?name=lab-01` | Cuerpo `text/plain` UTF-8, máximo 64 KiB y 1000 entradas; 201 con ID, nombre, tamaño, cantidad, SHA-256, `createdAt` y `removedAt=null` |
+| GET `/dictionaries?limit=50&offset=0` | Lista paginada de diccionarios disponibles, sin contenido |
+| GET `/dictionaries/{id}` | Metadatos del registro, incluso si fue retirado |
+| DELETE `/dictionaries/{id}` | Retira el contenido y conserva metadatos; repetir no duplica cambios |
+
+El nombre admite 1–80 caracteres alfanuméricos iniciales y después letras, números,
+espacio, punto, guion o guion bajo. Se rechazan archivos vacíos, binarios, líneas
+vacías, entradas de más de 128 caracteres y más de 1000 entradas. 413 indica exceso
+de tamaño; 422 indica entrada inválida. El contenido no se refleja en errores.
+La eliminación es **lógica**: SQLite, su WAL y las copias de respaldo pueden conservar
+restos hasta el mantenimiento y eliminación de los archivos privados de laboratorio.
+
+La base migra automáticamente del esquema 2 al 3 sin borrar observaciones ni
+auditorías. Respaldar cualquier base real antes de abrirla con la versión 0.3;
+no hay migración inversa. El esquema 1 sigue bloqueado.
+
+Se admiten dos nuevos alcances de permiso, `controlledCapture` y
+`controlledCredentialTest`, cada uno ligado a un `assetId`. Conceder el permiso no
+ejecuta nada. Las rutas de trabajos y cancelación aún no están habilitadas; ver
+[decisiones DC4](decisiones-dc4.md).

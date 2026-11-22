@@ -49,4 +49,5 @@ python -m unittest discover -s tests -v
 python -m motor_wifi --authorization examples/autorizacion-saneada.json --input examples/netsh-redes-saneadas.txt
 ```
 
-La prueba en vivo está pendiente por la limitación descrita en `docs/laboratorio.md`.
+Esta prueba sintética precedió la [validación en vivo saneada](../../output/pdf/validacion_ep1_ep3_saneada.pdf)
+del 21/11/2026, integrada mediante el PR #4.
