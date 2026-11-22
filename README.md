@@ -11,9 +11,9 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 ## Estado
 
 DC1, DC2 y DC3 quedaron revisados por Daniel e integrados en `main` mediante el PR #1.
-La rama `Alvaro` prepara AM1–AM3: prototipo de demostración e interfaz para inventario,
-permiso de evaluación e historial del backend local. La integración con el motor de
-Enyelbert continúa pendiente.
+AM1–AM3 ya está integrado: prototipo de demostración e interfaz para inventario,
+permiso de evaluación e historial del backend local. El motor EP1–EP3 se prepara en
+su rama para revisión y todavía no está integrado en `main`.
 La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
 de señal y fechas de medición y almacenamiento independientes. Los permisos de
 descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
@@ -30,6 +30,7 @@ La planificación y sus documentos se mantienen en [base_trabajo_ciber](https://
 - [Modelo de datos](docs/modelo-datos.md) y [reglas de seguridad](docs/reglas-seguridad.md)
 - [Reporte de verificación DC1–DC3](docs/pruebas/dc1-dc3.md)
 - [Integración de interfaz AM2–AM3](docs/api/contrato-am2.md)
+- [Motor EP1–EP3 y permisos previos al escaneo](docs/pruebas/ep2-descubrimiento.md)
 
 ## Instalar y comprobar en Windows
 
@@ -96,6 +97,31 @@ node prototipo/tests/contrato-api.js
 node prototipo/tests/interfaz-local.js
 .\.venv\Scripts\python.exe -m scripts.demo_frontend_backend
 ```
+
+## Motor WiFi EP1–EP3
+
+El ejemplo saneado no consulta el adaptador ni la API y produce observaciones `synthetic`:
+
+```powershell
+.\.venv\Scripts\python.exe -m motor_wifi --authorization examples/autorizacion-saneada.json --input examples/netsh-redes-saneadas.txt
+```
+
+Para un escaneo real, registra primero un permiso `passiveDiscovery` por `assetId` en la
+API local, guarda su `id` como `passiveAuthorizationId` en el archivo privado de cada
+radio y configura el mismo `WIFIAUDIT_API_TOKEN` del servidor. El motor consulta la
+vigencia de todos los permisos antes de ejecutar `netsh`; si falta la API, el token o
+un permiso válido, cancela la operación. Consulta [EP1](docs/laboratorio.md) y
+[EP2](docs/pruebas/ep2-descubrimiento.md) para el alcance y las condiciones de laboratorio.
+La [lista de validación en vivo](docs/pruebas/ep1-ep3-en-vivo.md) define las comprobaciones
+con hardware, evidencia y decisión de aceptación de Daniel.
+
+Tras el filtro, el motor envía automáticamente cada observación real a
+`POST /api/v1/networks` con `source=detected` y `passiveAuthorizationId`. El backend
+vuelve a validar el permiso, genera `createdAt` y devuelve el registro guardado;
+el motor lo imprime sin BSSID ni identificador del permiso. Si algún envío falla,
+el proceso sale con error y comunica cuántos registros se confirmaron. No reintenta
+automáticamente para evitar duplicados. El BSSID solo se usa para filtrar localmente.
+La ejecución con `--input` permanece sintética y no guarda nada en la API.
 
 ## Documentación de entrega
 

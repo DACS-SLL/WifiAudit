@@ -32,8 +32,10 @@ interno. `source` admite `manual`, `synthetic` y `detected`. Para `detected` se 
 además `passiveAuthorizationId` válido para ese `assetId` y alcance antes de guardar.
 El motor debe comprobar su autorización privada **antes de consultar** el entorno;
 el backend comprueba el permiso otra vez al recibir el dato detectado. La API no ejecuta
-una consulta WiFi por sí misma. Los permisos de la API no sustituyen el registro privado
-del motor hasta que ambos componentes estén integrados y se acuerde la revocación.
+una consulta WiFi por sí misma. El registro privado delimita SSID y BSSID; la API
+valida vigencia y revocación. Ambos controles deben aprobarse antes del escaneo real.
+Después del filtro, el motor envía automáticamente cada lectura real a `POST /networks`.
+La ejecución con un fixture `--input` es sintética y no se guarda automáticamente.
 
 Ambas señales son opcionales e independientes: porcentaje 0–100 y potencia -150–0 dBm.
 La medida ausente es `null`, sin conversión. `observedAt` requiere zona y se normaliza a UTC;
@@ -54,6 +56,11 @@ registrarse antes de la medición; el segundo exige una observación existente. 
 201 trae `id`, `assetId`, alcance, actor declarado, `grantedAt`, `expiresAt` y `revokedAt`.
 `actorName` es una declaración, no una identidad verificada. Vigencia 1–1440 minutos.
 `POST /authorizations/{id}/revoke` revoca sin borrar historial.
+`GET /authorizations/{id}/validity?assetId=...&scope=passiveDiscovery` exige token y
+devuelve el permiso solo si está vigente, corresponde al radio y tiene el alcance
+solicitado; en otro caso devuelve 403. El motor consulta esta ruta para **todos** los
+radios configurados antes de ejecutar `netsh`. El backend vuelve a comprobar el permiso
+en `POST /networks` para cerrar la ventana entre escaneo y guardado.
 
 `POST /audits`:
 
