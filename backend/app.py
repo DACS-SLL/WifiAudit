@@ -9,16 +9,17 @@ import os
 import secrets
 import sqlite3
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.database import Database, insert
+from backend.controlled import DictionaryValidationError, MAX_DICTIONARY_BYTES, validate_dictionary
 from backend.models import (
     Audit, AuditInput, AuditPage, Authorization, AuthorizationInput,
-    ErrorResponse, Evaluation, Network, NetworkInput, NetworkPage,
+    DictionaryPage, DictionaryRecord, ErrorResponse, Evaluation, Network, NetworkInput, NetworkPage,
 )
 from backend.rules import evaluate
 
@@ -52,6 +53,10 @@ def public_observation(row):
     return {key: value for key, value in row.items() if key not in {"id", "passiveAuthorizationId"}}
 
 
+def public_dictionary(row):
+    return {key: value for key, value in row.items() if key != "content"}
+
+
 def valid_authorization(connection, authorization_id, asset_id, scope, now):
     row = connection.execute("SELECT * FROM authorizations WHERE id = ?", (authorization_id,)).fetchone()
     if (row is None or row["assetId"] != asset_id or row["scope"] != scope
@@ -75,8 +80,8 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
         raise RuntimeError("Configura WIFIAUDIT_API_TOKEN con al menos 32 caracteres aleatorios.")
     db_path = db_path or os.getenv("WIFIAUDIT_DB_PATH") or Path(__file__).resolve().parents[1] / "data" / "wifiaudit.db"
     database = Database(db_path)
-    app = FastAPI(title="WiFiAudit · API local", version="0.2.0", responses={
-        code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 422, 500, 503)
+    app = FastAPI(title="WiFiAudit · API local", version="0.3.0", responses={
+        code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 413, 422, 500, 503)
     })
     bearer = HTTPBearer(auto_error=False)
 
@@ -116,10 +121,66 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.2.0"}
+        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.3.0"}
 
     dependencies = [Depends(authenticate)]
     prefix = "/api/v1"
+
+    @app.post(prefix + "/dictionaries", response_model=DictionaryRecord,
+              status_code=201, dependencies=dependencies,
+              openapi_extra={"requestBody": {"required": True, "content": {
+                  "text/plain": {"schema": {"type": "string", "format": "binary"}}
+              }}})
+    async def create_dictionary(request: Request, name: str = Query(min_length=1, max_length=80)):
+        if request.headers.get("content-type", "").split(";", 1)[0].lower() != "text/plain":
+            fail(422, "invalid_dictionary", "Envía un archivo de texto UTF-8.")
+        content = bytearray()
+        async for chunk in request.stream():
+            if len(content) + len(chunk) > MAX_DICTIONARY_BYTES:
+                fail(413, "dictionary_too_large", "El archivo de ensayo supera 64 KiB.")
+            content.extend(chunk)
+        try:
+            metadata = validate_dictionary(name, bytes(content))
+        except DictionaryValidationError as error:
+            fail(422, "invalid_dictionary", str(error))
+        record = {
+            "id": str(uuid4()), "name": metadata.name, "byteSize": metadata.byte_size,
+            "entryCount": metadata.entry_count, "sha256": metadata.sha256_hex,
+            "createdAt": clock().isoformat(), "removedAt": None, "content": bytes(content),
+        }
+        with database.connect(write=True) as connection:
+            insert(connection, "dictionaries", record)
+        return public_dictionary(record)
+
+    @app.get(prefix + "/dictionaries", response_model=DictionaryPage, dependencies=dependencies)
+    def list_dictionaries(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
+        with database.connect() as connection:
+            rows = connection.execute(
+                "SELECT id, name, byteSize, entryCount, sha256, createdAt, removedAt "
+                "FROM dictionaries WHERE removedAt IS NULL ORDER BY createdAt DESC, id "
+                "LIMIT ? OFFSET ?", (limit, offset),
+            ).fetchall()
+        return {"items": [dict(row) for row in rows], "limit": limit, "offset": offset}
+
+    @app.get(prefix + "/dictionaries/{identity}", response_model=DictionaryRecord,
+             dependencies=dependencies)
+    def get_dictionary(identity: str):
+        with database.connect() as connection:
+            return public_dictionary(require_row(connection, "dictionaries", identity))
+
+    @app.delete(prefix + "/dictionaries/{identity}", response_model=DictionaryRecord,
+                dependencies=dependencies)
+    def remove_dictionary(identity: str):
+        with database.connect(write=True) as connection:
+            record = require_row(connection, "dictionaries", identity)
+            if record["removedAt"] is None:
+                record["removedAt"] = clock().isoformat()
+                record["content"] = None
+                connection.execute(
+                    "UPDATE dictionaries SET removedAt = ?, content = NULL WHERE id = ?",
+                    (record["removedAt"], identity),
+                )
+        return public_dictionary(record)
 
     @app.post(prefix + "/networks", response_model=Network, status_code=201, dependencies=dependencies)
     def create_network(body: NetworkInput):
@@ -171,7 +232,7 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
               status_code=201, dependencies=dependencies)
     def authorize(body: AuthorizationInput):
         with database.connect(write=True) as connection:
-            if body.scope == "configurationAssessment":
+            if body.scope != "passiveDiscovery":
                 latest_observation(connection, body.assetId)
             now = clock()
             record = {
@@ -193,6 +254,15 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
                 connection.execute("UPDATE authorizations SET revokedAt = ? WHERE id = ?",
                                    (record["revokedAt"], identity))
         return record
+
+    @app.get(prefix + "/authorizations/{identity}/validity", response_model=Authorization,
+             dependencies=dependencies)
+    def check_authorization(identity: str, assetId: str,
+                            scope: str = "passiveDiscovery"):
+        if scope not in {"passiveDiscovery", "configurationAssessment"}:
+            fail(422, "invalid_scope", "El alcance solicitado no es válido.")
+        with database.connect() as connection:
+            return valid_authorization(connection, identity, assetId, scope, clock())
 
     @app.post(prefix + "/audits", response_model=Audit, status_code=201, dependencies=dependencies)
     def create_audit(body: AuditInput):

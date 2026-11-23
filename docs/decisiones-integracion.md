@@ -2,7 +2,7 @@
 
 Fecha: 19/11/2026. Responsable de consolidación: Daniel Casas.
 Origen: decisiones del responsable del proyecto tras revisar las ramas de Álvaro y Enyelbert.
-**Estado: backend 0.2 integrado en main; interfaz AM2–AM3 en revisión; motor pendiente.**
+**Estado: backend 0.2 e interfaz AM1–AM3 integrados en main; motor EP1–EP3 en preparación.**
 El [contrato vigente](contrato-api.md) y [OpenAPI](openapi.json) reflejan el backend.
 La rama `Alvaro` conserva su prototipo sintético y adapta el modo local al contrato 0.2.
 
@@ -46,9 +46,13 @@ una fecha más de cinco minutos futura y una observación `detected` de más de 
 ## Permisos separados
 
 1. `passiveDiscovery`: se comprueba **antes** de consultar el entorno. El motor de
-   Enyelbert usa un registro local privado que identifica autorizador, fecha, vigencia,
-   alcance y radios incluidos. El ejemplo sintético del repositorio no sustituye ese
-   registro. Motor y backend deben acordar cómo se verifica revocación antes de integrar.
+   Enyelbert usa un registro local privado que delimita alcance, SSID y BSSID de los
+   radios propios. El autorizador y la referencia quedan en la evidencia privada;
+   la API conserva operador, fecha y vigencia. El ejemplo sintético no sustituye el
+   registro real. El backend es la fuente de vigencia y revocación: el motor consulta
+   `GET /authorizations/{id}/validity` antes de ejecutar `netsh`, y el backend
+   vuelve a validar el permiso al almacenar una observación `detected`. El motor
+   envía automáticamente cada observación real filtrada a `POST /networks`.
 2. `configurationAssessment`: se comprueba en el backend antes de evaluar y guardar.
    Incluye `assetId`, operador que confirma, concesión, vencimiento y revocación.
    Un permiso para otro `assetId` o alcance se rechaza antes de crear auditoría.
@@ -99,9 +103,11 @@ registra su auto revisión y decisión en el PR con la misma evidencia exigida a
 
 - Daniel: esquema/API/reglas 0.2 probados; las bases antiguas se bloquean con mensaje
   explícito. Si existen datos reales 0.1, requieren respaldo y mapeo manual antes de migrar.
-- Enyelbert: completar autorizador, vigencia y prueba de compatibilidad en vivo del
-  permiso local; acordar revocación y salida conforme al contrato 0.2.
-- Álvaro: el modo local consume inventario, permisos de evaluación y auditorías del
-  contrato 0.2; faltan la demostración manual completa y las rutas de los demás módulos.
-- Daniel: DC1–DC3 quedó revisado y fusionado mediante el PR #1. Revisará AM1–AM3 antes
-  de integrarlo. El manual y la memoria deben describir la versión entregada.
+- Enyelbert: EP1–EP3 se integró mediante el PR #4 tras la validación en vivo
+  [saneada](../output/pdf/validacion_ep1_ep3_saneada.pdf). EP4 requiere una autorización
+  separada `controlledCapture`, equipo compatible y evidencia propia de captura.
+- Álvaro: AM1–AM3 está integrado; quedan el rediseño visual, la demostración manual
+  completa y las rutas de los demás módulos.
+- Daniel: DC1–DC3, AM1–AM3 y EP1–EP3 quedaron integrados mediante PR #1, #2 y #4.
+  DC4 prepara diccionarios y estados; las rutas de trabajos siguen pendientes. El
+  manual y la memoria deben describir la versión entregada.

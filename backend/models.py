@@ -66,7 +66,7 @@ class AuthorizationInput(Model):
     assetId: AssetId
     confirmed: StrictBool
     actorName: str = Field(min_length=1, max_length=120)
-    scope: Literal["passiveDiscovery", "configurationAssessment"]
+    scope: Literal["passiveDiscovery", "configurationAssessment", "controlledCapture", "controlledCredentialTest"]
     validForMinutes: int = Field(default=60, strict=True, ge=1, le=1440)
 
     @field_validator("confirmed")
@@ -81,7 +81,7 @@ class Authorization(Model):
     id: str
     assetId: AssetId
     actorName: str
-    scope: Literal["passiveDiscovery", "configurationAssessment"]
+    scope: Literal["passiveDiscovery", "configurationAssessment", "controlledCapture", "controlledCredentialTest"]
     grantedAt: str
     expiresAt: str
     revokedAt: str | None
@@ -123,6 +123,22 @@ class NetworkPage(Model):
 
 class AuditPage(Model):
     items: list[Audit]
+    limit: int
+    offset: int
+
+
+class DictionaryRecord(Model):
+    id: str
+    name: str
+    byteSize: int
+    entryCount: int
+    sha256: str
+    createdAt: str
+    removedAt: str | None
+
+
+class DictionaryPage(Model):
+    items: list[DictionaryRecord]
     limit: int
     offset: int
 
