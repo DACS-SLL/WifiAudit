@@ -25,7 +25,7 @@ def test_dictionary_metadata_without_exposing_entries():
     ("lab", b"a\n\n b"),
     ("lab", b"a" * 129),
     ("lab", ("a\n" * 1001).encode()),
-])
+], ids=["nombre-invalido", "vacio", "archivo-excesivo", "utf8-invalido", "linea-vacia", "entrada-larga", "demasiadas-entradas"])
 def test_dictionary_rejects_invalid_or_excessive_input(name, content):
     with pytest.raises(DictionaryValidationError):
         validate_dictionary(name, content)
