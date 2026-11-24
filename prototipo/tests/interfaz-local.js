@@ -15,6 +15,7 @@ function element(id) {
 }
 const document = {
   getElementById: element,
+  createElement() { return { click() {} }; },
   querySelectorAll: () => [],
   querySelector: () => element("shell"),
   addEventListener(name, handler) { listeners[name] = handler; }
@@ -31,7 +32,10 @@ const api = {
   async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
 };
 const window = { WifiAuditApi: api };
-vm.runInNewContext(source, { window, document, Date });
+let downloaded = null;
+class TestBlob { constructor(parts) { downloaded = parts.join(""); } }
+const URL = { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} };
+vm.runInNewContext(source, { window, document, Date, Blob: TestBlob, URL, setTimeout });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const click = (live, extra = {}) => listeners.click({ preventDefault() {}, target: { closest: () => ({ dataset: { live, ...extra } }) } });
 
@@ -54,6 +58,13 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   await click("evaluate");
   assert(element("view").innerHTML.includes("Datos insuficientes para aprobar."));
   assert(element("view").innerHTML.includes("Sin captura"));
+  await click("download-report", { id: "audit-01" });
+  assert(downloaded.includes("Datos insuficientes para aprobar."));
+  assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
+  assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
+  downloaded = null;
+  await click("download-report", { id: "inexistente" });
+  assert.equal(downloaded, null, "Una auditoría inexistente no debe descargar otro informe");
 
   fail = true;
   await click("refresh");

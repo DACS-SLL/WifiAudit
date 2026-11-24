@@ -15,10 +15,10 @@ Para la integración local se requiere Python 3.13 o posterior y las dependencia
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
 $env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(32))')
-.\.venv\Scripts\python.exe -m scripts.serve_frontend
+.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-Abre la dirección local que informe el servidor, normalmente `http://127.0.0.1:8765`. El proxy local mantiene el token fuera del navegador. No abras el archivo HTML directamente cuando necesites datos reales del backend.
+En otra terminal, configura el mismo token de forma privada en la variable `WIFIAUDIT_API_TOKEN` y ejecuta `.\.venv\Scripts\python.exe -m scripts.serve_frontend`. Abre `http://127.0.0.1:8765`. El proxy local mantiene el token fuera del navegador. No abras el archivo HTML directamente cuando necesites datos del backend.
 
 ## 2. Identificar el modo de datos
 
@@ -55,6 +55,10 @@ Esta versión no ofrece pruebas activas, cancelación ni captura inalámbrica. E
 Abre **Historial de auditorías** para consultar los registros persistidos por el backend. Cada entrada conserva el radio, fechas, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
 
 Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
+
+Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto contiene fecha, estado, resultado, recomendaciones y limitaciones. El informe omite el nombre de la red y los identificadores del radio.
+
+La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas de esta versión están pendientes de verificación y deben añadirse antes de la entrega final del manual.
 
 ## 7. Mensajes y solución de problemas
 
