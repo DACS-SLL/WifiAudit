@@ -22,13 +22,15 @@ const document = {
 };
 let fail = false;
 let permissionCalls = 0;
+let deferredAuthorization = false;
+let finishAuthorization;
 const api = {
   async listInventory() {
     if (fail) throw new Error("Backend desconectado");
-    return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }] };
+    return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }, { assetId: "lab-02", ssid: "Otra red sintética" }] };
   },
   async listAudits() { return [{ id: "audit-02", assetId: "lab-02", status: "completed", startedAt: "2026-11-19T15:00:00Z", result: { level: "unknown", explanation: "Segunda evaluación", recommendations: ["Revisar"], limitations: ["Sin evidencia"] } }]; },
-  async authorize() { permissionCalls++; return { id: "perm-01", expiresAt: "2026-11-20T15:00:00Z" }; },
+  async authorize() { permissionCalls++; if (deferredAuthorization) return new Promise(resolve => { finishAuthorization = resolve; }); return { id: "perm-01", assetId: "lab-01", expiresAt: "2026-11-20T15:00:00Z" }; },
   async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
 };
 const window = { WifiAuditApi: api };
@@ -68,6 +70,14 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   downloaded = null;
   await click("download-report", { id: "inexistente" });
   assert.equal(downloaded, null, "Una auditoría inexistente no debe descargar otro informe");
+
+  await click("navigate", { target: "autorizacion" });
+  deferredAuthorization = true;
+  const pending = listeners.submit({ target: { id: "live-authorization" }, preventDefault() {} });
+  listeners.change({ target: { id: "live-asset", value: "lab-02" } });
+  finishAuthorization({ id: "perm-02", assetId: "lab-01", expiresAt: "2026-11-20T15:00:00Z" });
+  await pending;
+  assert(element("view").innerHTML.includes("Registra primero el permiso"), "Un permiso de otra red no debe habilitar la evaluación");
 
   fail = true;
   await click("refresh");

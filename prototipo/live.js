@@ -67,14 +67,15 @@
     else if (button.dataset.live === "refresh") return refresh();
     else if (button.dataset.live === "download-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) downloadReport(audit); return; }
     else if (button.dataset.live === "evaluate") {
-      const permission = state.permissions.get(state.selected);
+      const assetId = state.selected;
+      const permission = state.permissions.get(assetId);
       if (!permission) { state.module = "autorizacion"; return render(); }
       try {
-        const audit = await api.evaluate({ assetId: state.selected, authorizationId: permission.id });
+        const audit = await api.evaluate({ assetId, authorizationId: permission.id });
         state.audits.unshift(audit);
         document.getElementById("notice").textContent = "Evaluación registrada por el backend.";
       } catch (error) {
-        if (error.status === 403) state.permissions.delete(state.selected);
+        if (error.status === 403) state.permissions.delete(assetId);
         document.getElementById("notice").textContent = error.message;
       }
     }
@@ -86,9 +87,11 @@
     const actorName = document.getElementById("live-actor").value.trim();
     const validForMinutes = Number(document.getElementById("live-minutes").value);
     if (!actorName || !Number.isInteger(validForMinutes) || validForMinutes < 1 || validForMinutes > 1440) return;
+    const assetId = state.selected;
     try {
-      const permission = await api.authorize({ assetId: state.selected, actorName, validForMinutes, confirmed: document.getElementById("live-consent").checked });
-      state.permissions.set(state.selected, permission);
+      const permission = await api.authorize({ assetId, actorName, validForMinutes, confirmed: document.getElementById("live-consent").checked });
+      if (permission.assetId !== assetId || !permission.id) throw new Error("La respuesta de autorización no corresponde al radio seleccionado.");
+      state.permissions.set(assetId, permission);
       state.module = "evaluacion";
       document.getElementById("notice").textContent = "Permiso registrado; el backend verificará su vigencia al evaluar.";
     } catch (error) { document.getElementById("notice").textContent = error.message; }

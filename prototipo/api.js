@@ -21,20 +21,21 @@
     }
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw apiError(body.error?.code || "request_failed", body.error?.message || "No se pudo completar la solicitud.", response.status);
+      throw apiError(body?.error?.code || "request_failed", body?.error?.message || "No se pudo completar la solicitud.", response.status);
     }
     return body;
   }
 
-  function page(payload) {
+  function page(payload, resource) {
     if (!Array.isArray(payload?.items)) throw apiError("invalid_response", "La API devolvió una lista con formato no válido.");
+    if (payload.items.some(item => !item || typeof item !== "object" || (resource === "networks" ? typeof item.assetId !== "string" || typeof item.ssid !== "string" : typeof item.id !== "string" || typeof item.assetId !== "string" || !item.result || typeof item.result !== "object" || !Array.isArray(item.result.recommendations) || !Array.isArray(item.result.limitations)))) throw apiError("invalid_response", "La API devolvió registros con formato no válido.");
     return payload.items;
   }
 
   async function allPages(resource) {
     const items = [];
     for (let offset = 0; offset < 10000; offset += 100) {
-      const chunk = page(await request(`/${resource}?limit=100&offset=${offset}`));
+      const chunk = page(await request(`/${resource}?limit=100&offset=${offset}`), resource);
       items.push(...chunk);
       if (chunk.length < 100) return items;
     }
@@ -52,17 +53,22 @@
         throw apiError("confirmation_required", "Debes confirmar propiedad y permiso para este radio.", 422);
       }
       if (!local) return { assetId: assetId || networkId, status: "Autorizada", message: "Permiso simulado para la demostración.", simulated: true };
-      return request("/authorizations", {
+      const permission = await request("/authorizations", {
         method: "POST",
         body: JSON.stringify({ assetId, actorName, confirmed: true, scope: "configurationAssessment", validForMinutes })
       });
+      if (!permission || typeof permission.id !== "string" || permission.assetId !== assetId || permission.scope !== "configurationAssessment") throw apiError("invalid_response", "La API devolvió una autorización inválida.");
+      return permission;
     },
     async evaluate({ assetId, authorizationId }) {
       if (!local) throw apiError("demo_only", "La evaluación real requiere el backend local.");
-      return request("/audits", {
+      const audit = await request("/audits", {
         method: "POST",
         body: JSON.stringify({ assetId, authorizationId, operation: "configurationAssessment" })
       });
+      page({items:[audit]}, "audits");
+      if (audit.assetId !== assetId || audit.status !== "completed") throw apiError("invalid_response", "La API devolvió una auditoría inválida.");
+      return audit;
     },
     async listAudits() {
       if (!local) return [];

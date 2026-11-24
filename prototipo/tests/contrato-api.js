@@ -16,8 +16,8 @@ function adapter(location, fetch) {
   const calls = [];
   let next = [response(200, { items: [{ assetId: "lab-01", ssid: "Red sintética" }] }),
     response(201, { id: "perm-01", assetId: "lab-01", scope: "configurationAssessment" }),
-    response(201, { id: "audit-01", assetId: "lab-01", result: { level: "review" } }),
-    response(200, { items: [{ id: "audit-01" }] })];
+    response(201, { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", recommendations: [], limitations: [] } }),
+    response(200, { items: [{ id: "audit-01", assetId: "lab-01", result: { recommendations: [], limitations: [] } }] })];
   const api = adapter({ hostname: "127.0.0.1", port: "8765", protocol: "http:" }, async (url, options) => {
     calls.push({ url, options });
     return next.shift();
@@ -51,10 +51,24 @@ function adapter(location, fetch) {
   const offsets = [];
   const paginated = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async url => {
     offsets.push(url);
-    return response(200, { items: offsets.length === 1 ? Array.from({ length: 100 }, (_, index) => ({ assetId: `lab-${index}` })) : [{ assetId: "lab-100" }] });
+    return response(200, { items: offsets.length === 1 ? Array.from({ length: 100 }, (_, index) => ({ assetId: `lab-${index}`, ssid: "sintética" })) : [{ assetId: "lab-100", ssid: "sintética" }] });
   });
   assert.equal((await paginated.listInventory()).items.length, 101);
   assert.equal(offsets[1], "/api/v1/networks?limit=100&offset=100");
+  for (const broken of [null, {}, { items: [null] }, { items: [{ assetId: "lab" }] }]) {
+    const invalid = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => response(200, broken));
+    await assert.rejects(invalid.listInventory(), error => error.code === "invalid_response");
+  }
+  const badAudits = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => response(200, { items: [{ id: "audit", assetId: "lab", result: { recommendations: "incorrecto" } }] }));
+  await assert.rejects(badAudits.listAudits(), error => error.code === "invalid_response");
+  const disconnected = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => { throw new Error("sin red"); });
+  await assert.rejects(disconnected.listInventory(), error => error.code === "service_unavailable");
+  const nullError = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => response(503, null));
+  await assert.rejects(nullError.listInventory(), error => error.status === 503 && error.code === "request_failed");
+  const wrongPermission = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => response(201, { id: "p", assetId: "otra", scope: "configurationAssessment" }));
+  await assert.rejects(wrongPermission.authorize({ assetId: "lab", confirmed: true }), error => error.code === "invalid_response");
+  const wrongAudit = adapter({ hostname: "localhost", port: "8765", protocol: "http:" }, async () => response(201, { id: "a", assetId: "otra", status: "completed", result: { recommendations: [], limitations: [] } }));
+  await assert.rejects(wrongAudit.evaluate({ assetId: "lab", authorizationId: "p" }), error => error.code === "invalid_response");
   const demo = adapter({ hostname: "ciber-five.vercel.app", port: "", protocol: "https:" },
     async () => { throw new Error("No debe consultar el backend"); });
   assert.equal(demo.mode, "simulada");
