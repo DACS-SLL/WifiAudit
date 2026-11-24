@@ -58,6 +58,8 @@ Para verificar persistencia, actualiza la página o reinicia el frontend local y
 
 Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. El nombre del archivo incorpora la referencia de auditoría para distinguir descargas. La evidencia corresponde a metadatos de configuración, sin captura inalámbrica. Se omiten el SSID, el identificador original del radio y otros datos sensibles.
 
+El alias es seudónimo, no anonimización irreversible: si el identificador original es predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
+
 La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas siguientes muestran **API SIMULADA** con ejemplos; no son evidencia de una auditoría real. En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla.
 
 ![Inventario en escritorio, con datos simulados](capturas/inventario-escritorio.jpg)

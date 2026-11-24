@@ -29,9 +29,9 @@ const api = {
     if (fail) throw new Error("Backend desconectado");
     return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }, { assetId: "lab-02", ssid: "Otra red sintética" }] };
   },
-  async listAudits() { return [{ id: "audit-02", assetId: "lab-02", authorizationId: "perm-secreto", networkSnapshot: { ssid: "Red privada ejemplo" }, status: "completed", startedAt: "2026-11-19T15:00:00Z", result: { level: "unknown", explanation: "Segunda evaluación de Red privada ejemplo en 192.0.2.10 y AA:BB:CC:DD:EE:FF", recommendations: ["Revisar token=valorEjemplo y correo persona@example.invalid"], limitations: ["Sin evidencia para lab-02 ni perm-secreto"] } }]; },
+  async listAudits() { return [{ id: "audit-02", assetId: "lab-02", authorizationId: "perm-secreto", networkSnapshot: { ssid: "Red privada ejemplo" }, operation: "configurationAssessment", status: "completed", startedAt: "2026-11-19T15:00:00Z", finishedAt: "2026-11-19T15:00:02Z", durationMs: 2000, result: { level: "unknown", ruleId: "U02", rulesVersion: "2.0.0", explanation: "Segunda evaluación de Red privada ejemplo en 192.0.2.10 y AA:BB:CC:DD:EE:FF", recommendations: ["Revisar token=valorEjemplo y correo persona@example.invalid"], limitations: ["Sin evidencia para lab-02 ni perm-secreto"] } }]; },
   async authorize() { permissionCalls++; if (deferredAuthorization) return new Promise(resolve => { finishAuthorization = resolve; }); return { id: "perm-01", assetId: "lab-01", expiresAt: "2026-11-20T15:00:00Z" }; },
-  async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
+  async evaluate() { return { id: "audit-01", assetId: "lab-01", operation: "configurationAssessment", status: "completed", startedAt: "2026-11-19T14:00:00Z", finishedAt: "2026-11-19T14:00:01Z", durationMs: 1000, result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
 };
 const window = { WifiAuditApi: api };
 let downloaded = null;
@@ -66,12 +66,17 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   const firstReport = downloaded;
   const firstName = downloadedName;
   assert.match(firstName, /^wifiaudit-informe-[0-9a-f]{64}\.txt$/);
+  const hash = value => require("node:crypto").createHash("sha256").update(value).digest("hex");
+  assert(firstName.includes(hash("audit-01")) && firstReport.includes(hash("lab-01")));
+  assert(firstReport.includes("Alcance: configurationAssessment") && firstReport.includes("Duración: 1000 ms") && firstReport.includes("Regla: R04"));
   for (const label of ["Referencia de auditoría", "Alias del radio", "Alcance:", "Inicio:", "Fin:", "Duración:", "Regla:", "Versión de reglas:", "Hallazgos:", "metadatos de configuración; sin captura"]) assert(downloaded.includes(label), `Falta ${label}`);
   assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
   assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
   downloaded = null;
   await click("download-report", { id: "audit-02" });
   assert.notEqual(downloadedName, firstName, "Cada auditoría debe tener archivo distinto");
+  assert(downloadedName.includes(hash("audit-02")) && downloaded.includes(hash("lab-02")));
+  assert(downloaded.includes("Duración: 2000 ms") && downloaded.includes("Regla: U02") && downloaded.includes("Versión de reglas: 2.0.0"));
   assert.notEqual(downloaded.match(/Referencia de auditoría[^\n]+/)[0], firstReport.match(/Referencia de auditoría[^\n]+/)[0]);
   assert(downloaded.includes("Segunda evaluación") && !downloaded.includes("Datos insuficientes para aprobar."), "El informe debe corresponder a la auditoría elegida");
   for (const secret of ["Red privada ejemplo", "192.0.2.10", "AA:BB:CC:DD:EE:FF", "valorEjemplo", "persona@example.invalid", "lab-02", "perm-secreto"]) assert(!downloaded.includes(secret), `Se filtró ${secret}`);
