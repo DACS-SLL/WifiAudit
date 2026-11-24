@@ -99,3 +99,15 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 - `/jobs`, captura y cancelación no están disponibles en la interfaz local; los alcances controlados no ejecutan operaciones.
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
+
+## Vista preliminar de alertas EP5
+
+Mientras el PR #6 del backend está pendiente de integración, `prototipo/ep5-preview.html` muestra una propuesta independiente con **datos sintéticos**, sin consultar la API. Incluye ejemplos `review` y `suspicious`, filtro local por `assetId` y simulaciones de carga, lista vacía y error. Cada tarjeta presenta referencia pública del radio, fecha, nivel, puntaje, indicadores, explicación y limitaciones. Son indicios para revisión humana y no confirman suplantación. La captura física sigue pendiente de validación.
+
+La consulta real `GET /api/v1/alerts` y su filtro del lado del servidor se integrarán después de que el PR #6 se fusione en `main` y se confirme su contrato. Las capturas siguientes ilustran exclusivamente la propuesta sintética, no una integración completada:
+
+![Propuesta EP5 en escritorio](imagenes/ep5-preliminar-escritorio.png)
+
+![Propuesta EP5 en móvil](imagenes/ep5-preliminar-movil.png)
+
+Verificación: `node prototipo/tests/ep5-preview.js` cubre los ejemplos, el filtro y los estados simulados. Se revisaron escritorio (1440 × 1000) y móvil (390 × 844), sin desbordamiento horizontal.
