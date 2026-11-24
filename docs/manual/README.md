@@ -58,7 +58,14 @@ Para verificar persistencia, actualiza la página o reinicia el frontend local y
 
 Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto contiene fecha, estado, resultado, recomendaciones y limitaciones. El informe omite el nombre de la red y los identificadores del radio.
 
-La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas de esta versión están pendientes de verificación y deben añadirse antes de la entrega final del manual.
+La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas siguientes muestran **API SIMULADA** con ejemplos; no son evidencia de una auditoría real. En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla.
+
+![Inventario en escritorio, con datos simulados](capturas/inventario-escritorio.jpg)
+![Autorización en escritorio, con datos simulados](capturas/autorizacion-escritorio.jpg)
+![Evaluación en escritorio, con datos simulados](capturas/evaluacion-escritorio.jpg)
+![Historial en escritorio, con datos simulados](capturas/historial-escritorio.jpg)
+![Inventario en tablet, con datos simulados](capturas/inventario-tablet.jpg)
+![Inventario en móvil, con datos simulados](capturas/inventario-movil.jpg)
 
 ## 7. Mensajes y solución de problemas
 

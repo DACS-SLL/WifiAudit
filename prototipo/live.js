@@ -100,7 +100,8 @@
     document.addEventListener("click", handleClick);
     document.addEventListener("submit", handleSubmit);
     document.addEventListener("change", event => { if (event.target.id === "live-asset") { state.selected = event.target.value; render(); } });
-    document.getElementById("toggle-sidebar").addEventListener("click", () => document.querySelector(".shell").classList.toggle("panel-hidden"));
+    const toggle = document.getElementById("toggle-sidebar");
+    toggle.addEventListener("click", () => { const hidden = document.querySelector(".shell").classList.toggle("panel-hidden"); const label = hidden ? "Mostrar panel" : "Ocultar panel"; toggle.setAttribute("aria-expanded", String(!hidden)); toggle.setAttribute("aria-label", label); toggle.title = label; });
     refresh();
   }
   window.WifiAuditLive = { start };

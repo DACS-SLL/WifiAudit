@@ -27,7 +27,7 @@ const api = {
     if (fail) throw new Error("Backend desconectado");
     return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }] };
   },
-  async listAudits() { return []; },
+  async listAudits() { return [{ id: "audit-02", assetId: "lab-02", status: "completed", startedAt: "2026-11-19T15:00:00Z", result: { level: "unknown", explanation: "Segunda evaluación", recommendations: ["Revisar"], limitations: ["Sin evidencia"] } }]; },
   async authorize() { permissionCalls++; return { id: "perm-01", expiresAt: "2026-11-20T15:00:00Z" }; },
   async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
 };
@@ -62,6 +62,9 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   assert(downloaded.includes("Datos insuficientes para aprobar."));
   assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
   assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
+  downloaded = null;
+  await click("download-report", { id: "audit-02" });
+  assert(downloaded.includes("Segunda evaluación") && !downloaded.includes("Datos insuficientes para aprobar."), "El informe debe corresponder a la auditoría elegida");
   downloaded = null;
   await click("download-report", { id: "inexistente" });
   assert.equal(downloaded, null, "Una auditoría inexistente no debe descargar otro informe");
