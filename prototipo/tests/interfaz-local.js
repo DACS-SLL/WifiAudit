@@ -15,7 +15,7 @@ function element(id) {
 }
 const document = {
   getElementById: element,
-  createElement() { return { click() {} }; },
+  createElement() { return { click() { downloadedName = this.download; } }; },
   querySelectorAll: () => [],
   querySelector: () => element("shell"),
   addEventListener(name, handler) { listeners[name] = handler; }
@@ -35,9 +35,10 @@ const api = {
 };
 const window = { WifiAuditApi: api };
 let downloaded = null;
+let downloadedName = null;
 class TestBlob { constructor(parts) { downloaded = parts.join(""); } }
 const URL = { createObjectURL() { return "blob:test"; }, revokeObjectURL() {} };
-vm.runInNewContext(source, { window, document, Date, Blob: TestBlob, URL, setTimeout });
+vm.runInNewContext(source, { window, document, Date, Blob: TestBlob, URL, setTimeout, TextEncoder, Uint8Array, crypto: require("node:crypto").webcrypto });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const click = (live, extra = {}) => listeners.click({ preventDefault() {}, target: { closest: () => ({ dataset: { live, ...extra } }) } });
 
@@ -62,10 +63,16 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   assert(element("view").innerHTML.includes("Sin captura"));
   await click("download-report", { id: "audit-01" });
   assert(downloaded.includes("Datos insuficientes para aprobar."));
+  const firstReport = downloaded;
+  const firstName = downloadedName;
+  assert.match(firstName, /^wifiaudit-informe-[0-9a-f]{64}\.txt$/);
+  for (const label of ["Referencia de auditoría", "Alias del radio", "Alcance:", "Inicio:", "Fin:", "Duración:", "Regla:", "Versión de reglas:", "Hallazgos:", "metadatos de configuración; sin captura"]) assert(downloaded.includes(label), `Falta ${label}`);
   assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
   assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
   downloaded = null;
   await click("download-report", { id: "audit-02" });
+  assert.notEqual(downloadedName, firstName, "Cada auditoría debe tener archivo distinto");
+  assert.notEqual(downloaded.match(/Referencia de auditoría[^\n]+/)[0], firstReport.match(/Referencia de auditoría[^\n]+/)[0]);
   assert(downloaded.includes("Segunda evaluación") && !downloaded.includes("Datos insuficientes para aprobar."), "El informe debe corresponder a la auditoría elegida");
   for (const secret of ["Red privada ejemplo", "192.0.2.10", "AA:BB:CC:DD:EE:FF", "valorEjemplo", "persona@example.invalid", "lab-02", "perm-secreto"]) assert(!downloaded.includes(secret), `Se filtró ${secret}`);
   downloaded = null;

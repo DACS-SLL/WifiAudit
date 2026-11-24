@@ -8,7 +8,14 @@
   const signal = item => [item.signalPercent == null ? "" : `${item.signalPercent} %`, item.signalDbm == null ? "" : `${item.signalDbm} dBm`].filter(Boolean).join(" · ") || "No medida";
   const selectedOptions = () => state.inventory.map(item => `<option value="${esc(item.assetId)}" ${item.assetId === state.selected ? "selected" : ""}>${esc(item.ssid)} · ${esc(item.assetId)}</option>`).join("");
   const result = audit => `<article class="card"><h3>Auditoría ${esc(audit.id)}</h3><p>Radio: ${esc(audit.assetId)} · ${esc(date(audit.startedAt))} · Estado: ${esc(audit.status)}</p><p><b>Nivel:</b> ${esc(audit.result?.level || "No disponible")} · <b>Regla:</b> ${esc(audit.result?.ruleId || "—")} · Versión: ${esc(audit.result?.rulesVersion || "—")}</p><p>${esc(audit.result?.explanation || "Sin explicación")}</p><h4>Recomendaciones</h4><ul>${(audit.result?.recommendations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><h4>Limitaciones</h4><ul>${(audit.result?.limitations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar informe</button></article>`;
-  function downloadReport(audit) {
+  async function downloadReport(audit) {
+    const digest = async value => {
+      const bytes = new TextEncoder().encode(String(value));
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+    };
+    const auditRef = await digest(audit.id);
+    const radioRef = await digest(audit.assetId);
     const clean = value => {
       let text = String(value ?? "No disponible");
       for (const sensitive of [audit.assetId, audit.authorizationId, audit.networkSnapshot?.ssid]) {
@@ -19,9 +26,9 @@
         .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[dato omitido]")
         .replace(/\b(?:contraseña|password|token|clave|credential|credencial)\s*[:=]\s*\S+/gi, "[dato omitido]");
     };
-    const lines = ["WiFiAudit — Informe de evaluación", `Fecha: ${date(audit.startedAt)}`, `Estado: ${clean(audit.status)}`, `Nivel: ${clean(audit.result?.level)}`, `Resultado: ${clean(audit.result?.explanation)}`, "", "Recomendaciones:", ...(audit.result?.recommendations || []).map(x => `- ${clean(x)}`), "", "Limitaciones:", ...(audit.result?.limitations || []).map(x => `- ${clean(x)}`)];
+    const lines = ["WiFiAudit — Informe de evaluación", `Referencia de auditoría (SHA-256 del ID): ${auditRef}`, `Alias del radio (SHA-256 del ID): ${radioRef}`, `Alcance: ${clean(audit.operation)}`, `Inicio: ${clean(date(audit.startedAt))}`, `Fin: ${clean(date(audit.finishedAt))}`, `Duración: ${Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "No disponible"}`, `Estado: ${clean(audit.status)}`, `Regla: ${clean(audit.result?.ruleId)}`, `Versión de reglas: ${clean(audit.result?.rulesVersion)}`, "Evidencia: metadatos de configuración; sin captura inalámbrica.", "", "Hallazgos:", `Nivel: ${clean(audit.result?.level)}`, `Resultado: ${clean(audit.result?.explanation)}`, "", "Recomendaciones:", ...(audit.result?.recommendations || []).map(x => `- ${clean(x)}`), "", "Limitaciones:", ...(audit.result?.limitations || []).map(x => `- ${clean(x)}`)];
     const url = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"}));
-    const link = document.createElement("a"); link.href = url; link.download = "wifiaudit-informe.txt"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const link = document.createElement("a"); link.href = url; link.download = `wifiaudit-informe-${auditRef}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function dashboard() {
@@ -74,7 +81,7 @@
     if (button.dataset.module || button.dataset.live === "navigate") state.module = button.dataset.module || button.dataset.target;
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
-    else if (button.dataset.live === "download-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) downloadReport(audit); return; }
+    else if (button.dataset.live === "download-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) await downloadReport(audit); return; }
     else if (button.dataset.live === "evaluate") {
       const assetId = state.selected;
       const permission = state.permissions.get(assetId);

@@ -3,7 +3,7 @@
 **Estado:** borrador AM4 · 20/11/2026
 
 **Responsable:** Álvaro Machaca
-**Alcance:** interfaz local conectada a la API 0.2 para inventario, autorización de evaluación e historial de auditorías.
+**Alcance:** interfaz local conectada a la API 0.3 para inventario, autorización de evaluación e historial de auditorías.
 
 ## 1. Antes de empezar
 
@@ -24,7 +24,7 @@ En otra terminal, configura el mismo token de forma privada en la variable `WIFI
 
 La etiqueta superior comunica el origen de la información:
 
-- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.2.
+- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.3.
 - **API SIMULADA:** datos de demostración del prototipo. No son resultados reales.
 - **API SIN CONEXIÓN:** el backend no respondió; la pantalla elimina los datos anteriores para no presentarlos como actuales.
 
@@ -48,7 +48,7 @@ El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su 
 
 En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado `completed` indica que la evaluación terminó; no significa que la red sea segura.
 
-Esta versión no ofrece pruebas activas, cancelación ni captura inalámbrica. Esas opciones deben mostrarse como **Pendiente de ruta backend** hasta que exista una ruta oficial.
+Esta versión solo evalúa metadatos de configuración. La interfaz local no ofrece `/jobs`, captura inalámbrica, pruebas activas ni cancelación. Los permisos de alcance controlado no ejecutan esas operaciones.
 
 ## 6. Historial y detalle de auditorías
 
@@ -56,7 +56,7 @@ Abre **Historial de auditorías** para consultar los registros persistidos por e
 
 Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
 
-Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto contiene fecha, estado, resultado, recomendaciones y limitaciones. El informe omite el nombre de la red y los identificadores del radio.
+Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. El nombre del archivo incorpora la referencia de auditoría para distinguir descargas. La evidencia corresponde a metadatos de configuración, sin captura inalámbrica. Se omiten el SSID, el identificador original del radio y otros datos sensibles.
 
 La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas siguientes muestran **API SIMULADA** con ejemplos; no son evidencia de una auditoría real. En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla.
 
@@ -76,7 +76,13 @@ Las siguientes capturas muestran **API LOCAL** conectada al backend con una base
 
 Para reproducir estas pantallas de prueba, ejecuta `python -m scripts.demo_visual` desde la raíz y abre `http://127.0.0.1:8765`. La demostración usa una base temporal y termina con Ctrl+C.
 
-## 7. Mensajes y solución de problemas
+## 7. Diccionarios y alcances disponibles en la API 0.3
+
+La API local autenticada permite crear y consultar diccionarios de ensayo con `POST /api/v1/dictionaries?name=...`, `GET /api/v1/dictionaries` y `GET /api/v1/dictionaries/{id}`; `DELETE /api/v1/dictionaries/{id}` retira el contenido y conserva sus metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y 1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica: respaldos y archivos SQLite/WAL pueden conservar restos. Estas operaciones aún no están integradas en la interfaz local.
+
+La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `controlledCapture` y `controlledCredentialTest`. El primero puede registrarse antes de la observación; los demás requieren un radio existente. La interfaz local solo registra permisos `configurationAssessment`; la API permite revocarlos y consultar la vigencia de `passiveDiscovery` o `configurationAssessment`. Los alcances controlados no ejecutan captura ni pruebas de credenciales.
+
+## 8. Mensajes y solución de problemas
 
 | Mensaje | Qué significa | Acción recomendada |
 |---|---|---|
@@ -85,9 +91,9 @@ Para reproducir estas pantallas de prueba, ejecuta `python -m scripts.demo_visua
 | El permiso no es válido | El permiso falta, venció, fue revocado o pertenece a otro radio/alcance. | Registra un permiso válido para el radio seleccionado. |
 | Origen no permitido | La solicitud no vino del frontend local autorizado. | Usa `http://127.0.0.1:8765`; no publiques el backend local. |
 
-## 8. Limitaciones conocidas
+## 9. Limitaciones conocidas
 
-- Solo existen rutas reales para inventario, autorización de evaluación y auditorías completadas.
-- Las pruebas activas y su cancelación permanecen pendientes de una ruta backend.
+- La API también dispone de gestión de diccionarios y alcances controlados; la interfaz local aún no los gestiona.
+- `/jobs`, captura y cancelación no están disponibles en la interfaz local; los alcances controlados no ejecutan operaciones.
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
