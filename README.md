@@ -12,9 +12,10 @@ Repositorio de desarrollo de la aplicación WifiAudit para auditar redes inalám
 
 DC1, DC2 y DC3 quedaron revisados por Daniel e integrados en `main` mediante el PR #1.
 AM1–AM3 se integró mediante el PR #2. El motor EP1–EP3 y su validación en vivo se
-integraron mediante el PR #4. Esta rama prepara la gestión privada de diccionarios
-y los estados internos de trabajo para el contrato 0.3; las operaciones controladas
-reales siguen bloqueadas hasta validar EP4 y disponer de rutas de ejecución.
+integraron mediante el PR #4. DC4 preparó la gestión privada de diccionarios y los
+estados internos de trabajo para el contrato 0.3. EP4 añade el ejecutor local, pero
+la captura física permanece bloqueada por incompatibilidad del equipo actual; EP5
+añade indicadores explicables de AP sospechoso sin afirmar suplantación.
 La API ahora utiliza `assetId`, `ssid`, estándar y protocolo separados, ambas formas
 de señal y fechas de medición y almacenamiento independientes. Los permisos de
 descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](docs/contrato-api.md).
@@ -66,7 +67,8 @@ introducir el token para probar rutas de datos. `/health` y el esquema no requie
 La base persiste en `data/wifiaudit.db`; puede cambiarse con `WIFIAUDIT_DB_PATH`.
 Una base creada con el esquema 0.1 se bloquea; respáldala y acuerda una migración
 explícita antes de reutilizar datos reales. Para ejemplos prescindibles usa una base nueva.
-La rama DC4 migra una base de esquema 2 a 3 para añadir diccionarios privados.
+La rama DC4 migra una base de esquema 2 o 3 a 4 para añadir diccionarios privados
+y alertas saneadas.
 Haz un respaldo antes de abrir una base real con esta rama; no hay migración inversa.
 No publicar esta API local en Vercel ni exponerla en una interfaz pública.
 
@@ -136,6 +138,26 @@ el motor lo imprime sin BSSID ni identificador del permiso. Si algún envío fal
 el proceso sale con error y comunica cuántos registros se confirmaron. No reintenta
 automáticamente para evitar duplicados. El BSSID solo se usa para filtrar localmente.
 La ejecución con `--input` permanece sintética y no guarda nada en la API.
+
+## Motor WiFi EP4–EP5
+
+EP4 incorpora un ejecutor local para `controlledCapture` con permiso previo, un trabajo
+activo por radio, estados de finalización/cancelación/fallo/tiempo límite, rechazo de
+evidencia vacía y referencia privada ligada a activo, cliente y sesión. El permiso se
+valida en el backend antes, durante y justo antes de guardar; una revocación en curso
+cancela y limpia la captura. Una evidencia solo es válida con los cuatro mensajes EAPOL
+ordenados y contadores coherentes del mismo intercambio. La cancelación durante el guardado elimina
+artefacto y manifiesto, y la retención vencida se purga automáticamente. La comprobación
+del equipo actual termina en `failed`: no hay proveedor `dumpcap` y no se atribuye una
+captura real. Ver [evidencia EP4](docs/pruebas/captura.md).
+
+EP5 añade indicadores explicables de AP sospechoso sobre metadatos autorizados, con un
+caso positivo y un falso positivo de malla. Las alertas no afirman suplantación sin
+revisión adicional. La línea base procede del inventario guardado, así que un radio
+desconocido puede alertar aunque el legítimo no aparezca en el escaneo. El motor entrega
+alertas saneadas a `POST /alerts` y la aplicación
+podrá leerlas desde `GET /alerts`; su presentación visual corresponde a EP6. Ver
+[evidencia EP5](docs/pruebas/ap-sospechoso.md).
 
 ## Documentación de entrega
 

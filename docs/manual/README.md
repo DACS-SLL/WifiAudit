@@ -3,7 +3,7 @@
 **Estado:** borrador AM4 · 20/11/2026
 
 **Responsable:** Álvaro Machaca
-**Alcance:** interfaz local conectada a la API 0.3 para inventario, autorización de evaluación e historial de auditorías.
+**Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación, historial de auditorías y alertas EP5.
 
 ## 1. Antes de empezar
 
@@ -100,14 +100,16 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
 
-## Vista preliminar de alertas EP5
+## Alertas EP5 en API local
 
-Mientras el PR #6 del backend está pendiente de integración, `prototipo/ep5-preview.html` muestra una propuesta independiente con **datos sintéticos**, sin consultar la API. Incluye ejemplos `review` y `suspicious`, filtro local por `assetId` y simulaciones de carga, lista vacía y error. Cada tarjeta presenta referencia pública del radio, fecha, nivel, puntaje, indicadores, explicación y limitaciones. Son indicios para revisión humana y no confirman suplantación. La captura física sigue pendiente de validación.
+En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`. Introduce un `assetId` y pulsa **Consultar alertas** para solicitar el filtro al backend; déjalo vacío para consultar todos los radios. Las alertas muestran referencia pública `radioRef`, fecha observada, nivel, puntaje, indicadores, explicación y limitaciones. `review` y `suspicious` son indicios para revisión humana: no confirman suplantación. La pantalla distingue carga, lista vacía y error; ante error permite reintentar. El navegador no recibe el token del backend.
 
-La consulta real `GET /api/v1/alerts` y su filtro del lado del servidor se integrarán después de que el PR #6 se fusione en `main` y se confirme su contrato. Las capturas siguientes ilustran exclusivamente la propuesta sintética, no una integración completada:
+La captura física sigue pendiente de validación, y los resultados DC5 siguen pendientes de integración y pruebas reales. Las imágenes siguientes usan respuestas de API simuladas y saneadas para verificar la interfaz; no acreditan captura física.
 
-![Propuesta EP5 en escritorio](imagenes/ep5-preliminar-escritorio.png)
+![Alertas EP5 en escritorio con datos sintéticos](imagenes/ep5-api-sintetica-escritorio.png)
 
-![Propuesta EP5 en móvil](imagenes/ep5-preliminar-movil.png)
+![Alertas EP5 en móvil con datos sintéticos](imagenes/ep5-api-sintetica-movil.png)
 
-Verificación: `node prototipo/tests/ep5-preview.js` cubre los ejemplos, el filtro y los estados simulados. Se revisaron escritorio (1440 × 1000) y móvil (390 × 844), sin desbordamiento horizontal.
+Las comprobaciones `python prototipo/tests/alertas_browser.py` y `node prototipo/tests/alertas-api.js` verifican la vista y el cliente con respuestas simuladas; `python -m pytest -q` comprueba el backend con una base temporal y datos sintéticos.
+
+La prueba `python prototipo/tests/alertas_integracion.py` usa backend y proxy locales temporales con datos sintéticos y comprueba los dos niveles y el filtro desde el navegador.

@@ -63,7 +63,7 @@ def test_v2_database_migrates_without_losing_existing_assets(tmp_path):
         connection.execute("PRAGMA user_version = 2")
     create_app(path, TOKEN)
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
         assert connection.execute("SELECT ssid FROM assets WHERE assetId = ?", ("lab-radio-01",)).fetchone()[0] == "LABORATORIO"
         assert connection.execute("SELECT COUNT(*) FROM dictionaries").fetchone()[0] == 0
 
