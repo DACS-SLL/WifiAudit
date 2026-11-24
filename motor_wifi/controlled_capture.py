@@ -28,6 +28,7 @@ MAX_CAPTURE_SECONDS = 10 * 60
 MAX_RETENTION_HOURS = 7 * 24
 DEFAULT_RETENTION_HOURS = 24
 DEFAULT_PURGE_INTERVAL_SECONDS = 5 * 60
+DEFAULT_PERMISSION_RECHECK_SECONDS = 1.0
 TERMINAL_STATES = {"completed", "cancelled", "timedOut", "failed"}
 AUTHENTICATION_CRITERION = "eapolFourWayHandshake"
 REQUIRED_EAPOL_MESSAGES = frozenset({1, 2, 3, 4})
@@ -114,6 +115,7 @@ class CaptureArtifact:
     session_id: str
     authentication_criterion: str
     authentication_messages: frozenset[int]
+    authentication_sequence: tuple[tuple[int, int], ...]
 
 
 @dataclass(frozen=True)
@@ -230,10 +232,36 @@ def validate_capture_artifact(request: CaptureRequest, artifact: CaptureArtifact
         raise CaptureValidationError("La evidencia no corresponde al radio, cliente y sesión autorizados.")
     if artifact.authentication_criterion != request.authentication_criterion:
         raise CaptureValidationError("La evidencia no cumple el criterio autorizado.")
-    if artifact.packet_count < 4 or not REQUIRED_EAPOL_MESSAGES.issubset(
-        artifact.authentication_messages
-    ):
+    if (artifact.packet_count < 4
+            or not REQUIRED_EAPOL_MESSAGES.issubset(artifact.authentication_messages)
+            or complete_eapol_exchange(artifact.authentication_sequence) is None):
         raise CaptureValidationError("La evidencia no contiene el intercambio EAPOL 1–4 completo.")
+
+
+def complete_eapol_exchange(
+    sequence: tuple[tuple[int, int], ...],
+) -> tuple[tuple[int, int], ...] | None:
+    """Encuentra una secuencia 1–4 ordenada con contadores del mismo intercambio."""
+
+    for first_index, (first_message, first_counter) in enumerate(sequence):
+        if first_message != 1:
+            continue
+        for second_index in range(first_index + 1, len(sequence)):
+            second_message, second_counter = sequence[second_index]
+            if second_message != 2 or second_counter != first_counter:
+                continue
+            for third_index in range(second_index + 1, len(sequence)):
+                third_message, third_counter = sequence[third_index]
+                if third_message != 3 or third_counter != first_counter + 1:
+                    continue
+                for fourth_index in range(third_index + 1, len(sequence)):
+                    fourth_message, fourth_counter = sequence[fourth_index]
+                    if fourth_message == 4 and fourth_counter == third_counter:
+                        return (
+                            sequence[first_index], sequence[second_index],
+                            sequence[third_index], sequence[fourth_index],
+                        )
+    return None
 
 
 def _walk_layer_values(value, key=""):
@@ -269,31 +297,36 @@ class TsharkEapolAnalyzer:
             packets = json.loads(completed.stdout)
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise CaptureProviderError("captureAnalyzerFailed") from error
-        messages: set[int] = set()
-        matched_packets = 0
+        sequence: list[tuple[int, int]] = []
         radio = request.radio_bssid.lower()
         client = request.client_mac.lower()
         for packet in packets if isinstance(packets, list) else []:
             layers = packet.get("_source", {}).get("layers", {}) if isinstance(packet, dict) else {}
             addresses: set[str] = set()
             packet_messages: set[int] = set()
+            replay_counters: set[int] = set()
             for key, value in _walk_layer_values(layers):
                 lowered_key = key.lower()
                 addresses.update(item.lower() for item in MAC_PATTERN.findall(value))
                 if "keydes.msgnr" in lowered_key:
                     for number in re.findall(r"\b[1-4]\b", value):
                         packet_messages.add(int(number))
-            if radio in addresses and client in addresses and packet_messages:
-                matched_packets += 1
-                messages.update(packet_messages)
+                if "keydes.replay_counter" in lowered_key:
+                    match = re.search(r"(?:0x[0-9a-fA-F]+|\d+)", value)
+                    if match:
+                        replay_counters.add(int(match.group(0), 0))
+            if (radio in addresses and client in addresses
+                    and len(packet_messages) == 1 and len(replay_counters) == 1):
+                sequence.append((next(iter(packet_messages)), next(iter(replay_counters))))
         return CaptureArtifact(
             path=path,
-            packet_count=matched_packets,
+            packet_count=len(sequence),
             asset_id=request.asset_id,
             client_ref=request.client_ref,
             session_id=request.session_id,
             authentication_criterion=request.authentication_criterion,
-            authentication_messages=frozenset(messages),
+            authentication_messages=frozenset(message for message, _ in sequence),
+            authentication_sequence=tuple(sequence),
         )
 
 
@@ -390,6 +423,10 @@ class PrivateEvidenceStore:
             "sessionId": request.session_id,
             "artifactPath": str(path),
             "eapolMessageNumbers": sorted(artifact.authentication_messages),
+            "eapolReplaySequence": [
+                {"message": message, "replayCounter": counter}
+                for message, counter in (complete_eapol_exchange(artifact.authentication_sequence) or ())
+            ],
             **reference.to_public_dict(),
         }
         manifest_path = self.private_dir / f"{reference.reference_id}.json"
@@ -467,7 +504,10 @@ class ControlledCaptureService:
         store: PrivateEvidenceStore,
         permission_validator: CapturePermissionValidator,
         purge_interval_seconds: float = DEFAULT_PURGE_INTERVAL_SECONDS,
+        permission_recheck_seconds: float = DEFAULT_PERMISSION_RECHECK_SECONDS,
     ):
+        if permission_recheck_seconds <= 0:
+            raise ValueError("El intervalo de validación del permiso debe ser positivo.")
         self.store = store
         self.permission_validator = permission_validator
         self._jobs: dict[str, CaptureJob] = {}
@@ -475,6 +515,7 @@ class ControlledCaptureService:
         self._cancel: dict[str, Event] = {}
         self._active_assets: set[str] = set()
         self._lock = Lock()
+        self.permission_recheck_seconds = permission_recheck_seconds
         self._retention = EvidenceRetentionScheduler(store, purge_interval_seconds)
 
     def start(self, request: CaptureRequest, provider: CaptureProvider) -> str:
@@ -497,7 +538,7 @@ class ControlledCaptureService:
             thread.start()
             return job.id
 
-    def _acknowledge_cancel_locked(self, job: CaptureJob):
+    def _acknowledge_cancel_locked(self, job: CaptureJob, error_code: str | None = None):
         if job.status == "pending":
             job.status = next_job_status(job.status, "cancel")
         elif job.status == "running":
@@ -505,7 +546,17 @@ class ControlledCaptureService:
         if job.status == "cancelRequested":
             job.status = next_job_status(job.status, "acknowledgeCancel")
         job.evidence = None
-        job.error_code = None
+        job.error_code = error_code
+
+    def _watch_permission(self, request: CaptureRequest, stop: Event,
+                          revoked: Event, cancel: Event):
+        while not stop.wait(self.permission_recheck_seconds):
+            try:
+                self.permission_validator.check(request)
+            except AuthorizationError:
+                revoked.set()
+                cancel.set()
+                return
 
     def _fail_locked(self, job: CaptureJob, code: str):
         if job.status not in TERMINAL_STATES:
@@ -518,6 +569,9 @@ class ControlledCaptureService:
         cancel = self._cancel[job_id]
         destination = self.store.artifact_path(job_id)
         reference: EvidenceReference | None = None
+        permission_stop = Event()
+        permission_revoked = Event()
+        permission_thread: Thread | None = None
         try:
             with self._lock:
                 if cancel.is_set() or job.status == "cancelled":
@@ -538,11 +592,32 @@ class ControlledCaptureService:
                     return
                 job.status = next_job_status(job.status, "start")
                 job.started_at = utc_now().isoformat()
+            permission_thread = Thread(
+                target=self._watch_permission,
+                args=(job.request, permission_stop, permission_revoked, cancel),
+                name=f"controlled-capture-permission-{job.id}",
+                daemon=True,
+            )
+            permission_thread.start()
             artifact = provider.capture(job.request, destination, cancel)
+            if permission_revoked.is_set():
+                self.store.discard(destination)
+                with self._lock:
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
+                return
             if cancel.is_set():
                 with self._lock:
                     self._acknowledge_cancel_locked(job)
                 self.store.discard(destination)
+                return
+            try:
+                self.permission_validator.check(job.request)
+            except AuthorizationError:
+                permission_revoked.set()
+                cancel.set()
+                self.store.discard(destination)
+                with self._lock:
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
                 return
             try:
                 reference = self.store.record(job.request, artifact)
@@ -555,9 +630,21 @@ class ControlledCaptureService:
                         self._fail_locked(job, "emptyOrInvalidEvidence")
                 return
 
+            try:
+                self.permission_validator.check(job.request)
+            except AuthorizationError:
+                permission_revoked.set()
+                cancel.set()
+            permission_stop.set()
+            if permission_thread is not None:
+                permission_thread.join(timeout=max(1.0, self.permission_recheck_seconds + 0.5))
+
             discard_reference = False
             with self._lock:
-                if cancel.is_set() or job.status == "cancelRequested":
+                if permission_revoked.is_set():
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
+                    discard_reference = True
+                elif cancel.is_set() or job.status == "cancelRequested":
                     self._acknowledge_cancel_locked(job)
                     discard_reference = True
                 else:
@@ -568,18 +655,24 @@ class ControlledCaptureService:
         except AuthorizationError:
             self.store.discard(destination)
             with self._lock:
-                if cancel.is_set() or job.status in {"cancelRequested", "cancelled"}:
+                if permission_revoked.is_set() or job.status in {"running", "cancelRequested"}:
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
+                elif cancel.is_set() or job.status == "cancelled":
                     self._acknowledge_cancel_locked(job)
                 else:
                     self._fail_locked(job, "authorizationInvalid")
         except CaptureCancelled:
             self.store.discard(destination)
             with self._lock:
-                self._acknowledge_cancel_locked(job)
+                self._acknowledge_cancel_locked(
+                    job, "authorizationRevoked" if permission_revoked.is_set() else None
+                )
         except CaptureTimedOut:
             self.store.discard(destination)
             with self._lock:
-                if cancel.is_set() or job.status == "cancelRequested":
+                if permission_revoked.is_set():
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
+                elif cancel.is_set() or job.status == "cancelRequested":
                     self._acknowledge_cancel_locked(job)
                 else:
                     job.status = next_job_status(job.status, "timeout")
@@ -590,11 +683,16 @@ class ControlledCaptureService:
             else:
                 self.store.discard(destination)
             with self._lock:
-                if cancel.is_set() or job.status in {"cancelRequested", "cancelled"}:
+                if permission_revoked.is_set():
+                    self._acknowledge_cancel_locked(job, "authorizationRevoked")
+                elif cancel.is_set() or job.status in {"cancelRequested", "cancelled"}:
                     self._acknowledge_cancel_locked(job)
                 else:
                     self._fail_locked(job, "captureFailed")
         finally:
+            permission_stop.set()
+            if permission_thread is not None and permission_thread.is_alive():
+                permission_thread.join(timeout=max(1.0, self.permission_recheck_seconds + 0.5))
             with self._lock:
                 if job.status in TERMINAL_STATES:
                     job.finished_at = job.finished_at or utc_now().isoformat()

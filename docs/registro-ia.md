@@ -12,6 +12,7 @@
 | 21/11/2026 | DC4 fase de preparación | Codex | Propuesta de contrato 0.3, validación de diccionarios, migración local, rutas de metadatos y estados internos | Pruebas sintéticas de límites y persistencia; captura real bloqueada hasta EP4 | Daniel Casas revisa decisiones, diff y evidencia |
 | 24/11/2026 | EP4–EP5 | Codex | Ejecutor de captura controlada, referencia privada, retención e indicadores explicables de AP sospechoso | Estados probados con proveedor sintético; captura física bloqueada por incompatibilidad y herramienta ausente; casos de AP sintéticos | Daniel Casas revisa módulo, límites y política de retención |
 | 24/11/2026 | Correcciones de revisión EP4–EP5 | Codex | Carrera de cancelación y limpieza, validación EAPOL ligada a identidad, permiso real de backend, purga periódica e integración de alertas motor–API | Pruebas automatizadas de carrera, identidad, permiso, retención y alerta saneada; validación física continúa bloqueada | Daniel Casas repetirá la revisión del PR #6 |
+| 24/11/2026 | Segunda revisión EP4–EP5 | Codex | Revocación durante captura, secuencia EAPOL agrupada por contadores y línea base EP5 desde inventario persistido | Casos reproducidos con backend y datos sintéticos; captura física continúa bloqueada | Daniel Casas repetirá la revisión del PR #6 sobre main con PR #7 |
 
 Desde el 19/11/2026, Daniel Casas asume todas las revisiones; las entradas anteriores
 conservan la asignación vigente cuando se escribieron. La revisión de DC1–DC3 quedó

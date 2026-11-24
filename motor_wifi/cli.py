@@ -9,7 +9,8 @@ from pathlib import Path
 from .discovery import AuthorizationError, discover_authorized_networks, load_authorization
 from .netsh import ScanUnavailableError, parse_netsh_networks, run_netsh_scan
 from .permissions import (
-    SubmissionError, check_live_permissions, submit_observations, submit_suspicious_alerts,
+    SubmissionError, check_live_permissions, fetch_inventory_baselines,
+    submit_observations, submit_suspicious_alerts,
 )
 from .suspicious_ap import evaluate_suspicious_scan
 
@@ -27,15 +28,19 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         authorization = load_authorization(args.authorization)
+        inventory_baselines = {}
         if not args.input:
             check_live_permissions(authorization, args.api_base)
+            if os.getenv("WIFIAUDIT_ALERT_SALT", ""):
+                inventory_baselines = fetch_inventory_baselines(authorization, args.api_base)
         raw_output = Path(args.input).read_text(encoding="utf-8") if args.input else run_netsh_scan()
         raw_networks = parse_netsh_networks(raw_output)
         alert_salt = os.getenv("WIFIAUDIT_ALERT_SALT", "")
         if alert_salt and len(alert_salt) < 16:
             raise AuthorizationError("WIFIAUDIT_ALERT_SALT debe tener al menos 16 caracteres.")
         alerts = ([] if args.input or not alert_salt else evaluate_suspicious_scan(
-            raw_networks, authorization, local_salt=alert_salt
+            raw_networks, authorization, inventory_baselines,
+            local_salt=alert_salt
         ))
         observations = discover_authorized_networks(raw_networks, authorization,
                                                     source="synthetic" if args.input else "detected")

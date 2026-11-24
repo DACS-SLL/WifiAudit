@@ -4,7 +4,8 @@ Preparado por Daniel Casas el 21/11/2026 en `feat/backendDc4`. La versión 0.2
 integrada en main queda [archivada](contrato-api-v02.md). Las rutas 0.2 siguen
 vigentes; esta rama añade gestión local de diccionarios, validación previa de captura
 controlada y entrega de alertas saneadas. La captura se ejecuta localmente y no tiene
-una ruta HTTP de inicio: el backend solo valida el permiso antes del proveedor. Campos JSON
+una ruta HTTP de inicio: el ejecutor consulta al backend antes, durante y justo antes de
+confirmar una captura. Campos JSON
 lowerCamelCase y fechas ISO 8601 con zona.
 
 Base local: `http://127.0.0.1:8000/api/v1`. Todas las rutas de datos exigen
@@ -65,7 +66,9 @@ de rutas que ejecuten captura o prueba. La respuesta
 devuelve el permiso solo si está vigente, corresponde al radio y tiene el alcance
 solicitado; en otro caso devuelve 403. Admite cualquiera de los cuatro alcances. El motor
 consulta `passiveDiscovery` para **todos** los radios configurados antes de ejecutar
-`netsh`; el ejecutor EP4 consulta `controlledCapture` antes de invocar el proveedor.
+`netsh`; el ejecutor EP4 consulta `controlledCapture` antes de invocar el proveedor,
+lo vuelve a consultar periódicamente mientras captura y otra vez antes de guardar.
+Una revocación durante la ejecución activa la cancelación y elimina la evidencia parcial.
 El backend vuelve a comprobar `passiveDiscovery` en `POST /networks` para cerrar la
 ventana entre escaneo y guardado.
 
@@ -134,9 +137,11 @@ ejecuta nada. Las rutas de trabajos y cancelación aún no están habilitadas; v
 
 ## EP4 · Captura controlada local
 
-El ejecutor local valida `controlledCapture` mediante la ruta de vigencia justo antes
-de llamar al proveedor. Una captura válida debe corresponder al radio, cliente y sesión
-privados autorizados y demostrar los mensajes 1–4 del intercambio EAPOL. Un paquete
+El ejecutor local valida `controlledCapture` mediante la ruta de vigencia antes y durante
+el proveedor, además de una comprobación final antes del commit de evidencia. Una captura
+válida debe corresponder al radio, cliente y sesión privados autorizados y demostrar una
+secuencia ordenada de mensajes 1–4 del mismo intercambio EAPOL: 1/2 comparten contador de
+repetición y 3/4 comparten el contador siguiente. Un paquete
 EAPOL aislado, una captura vacía o una identidad distinta terminan en `failed` y no
 producen referencia pública. La cancelación durante el guardado elimina tanto el
 artefacto como el manifiesto privado antes de terminar en `cancelled`.
@@ -147,9 +152,11 @@ No existe una ruta HTTP de captura ni se exponen BSSID, MAC del cliente o sesió
 
 ## EP5 · Alertas saneadas
 
-El motor compara las observaciones internas con radios autorizados y, si está configurada
-la sal local privada, deriva un `radioRef` no reversible para cada candidato. Envía únicamente
-indicadores, nivel, puntaje, límites, `assetId`, SSID y fecha a `POST /alerts`. El backend
+El motor obtiene la línea base de la última observación persistida por `assetId`, no del
+escaneo actual. Por ello puede alertar si solo aparece un radio desconocido anunciando el
+SSID autorizado y el radio legítimo está ausente. Si está configurada la sal local privada,
+deriva un `radioRef` no reversible para cada candidato. Envía únicamente
+indicadores, nivel, puntaje, límites, `assetId` y fecha a `POST /alerts`. El backend
 exige una observación existente y un permiso `passiveDiscovery` vigente. La aplicación
 puede consumir `GET /alerts`; la presentación visual se completa en EP6. Las respuestas
 no incluyen BSSID, sal local ni identificador del permiso.

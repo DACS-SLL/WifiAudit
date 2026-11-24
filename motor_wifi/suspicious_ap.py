@@ -7,7 +7,7 @@ from hashlib import sha256
 from typing import Literal
 import re
 
-from .models import AuthorizedNetwork, RawNetwork, utc_now
+from .models import AuthorizedNetwork, RawNetwork, StoredNetworkBaseline, utc_now
 
 
 AlertLevel = Literal["none", "review", "suspicious"]
@@ -181,6 +181,7 @@ def evaluate_suspicious_ap(
 def evaluate_suspicious_scan(
     raw_networks: list[RawNetwork],
     authorized_networks: list[AuthorizedNetwork],
+    inventory_baselines: dict[str, StoredNetworkBaseline],
     *,
     local_salt: str,
     observed_at: str | None = None,
@@ -191,29 +192,23 @@ def evaluate_suspicious_scan(
     alerts: list[SuspiciousApAlert] = []
     seen: set[tuple[str, str, tuple[str, ...]]] = set()
     for authorized in authorized_networks:
-        anchors = [
-            item for item in raw_networks
-            if item.ssid == authorized.ssid and item.bssid.lower() == authorized.bssid.lower()
-        ]
-        if not anchors:
+        stored = inventory_baselines.get(authorized.asset_id)
+        if stored is None or stored.ssid != authorized.ssid:
             continue
-        anchor = anchors[0]
         authorized_bssids = frozenset(
             item.bssid for item in authorized_networks if item.ssid == authorized.ssid
         )
         expected_channels = frozenset(
-            item.channel for item in raw_networks
-            if item.ssid == authorized.ssid
-            and item.bssid.lower() in {value.lower() for value in authorized_bssids}
-            and item.channel is not None
+            item.channel for item in inventory_baselines.values()
+            if item.ssid == authorized.ssid and item.channel is not None
         )
         baseline = AccessPointBaseline(
             ssid_alias=authorized.ssid,
             authorized_bssids=authorized_bssids,
-            security_protocol=anchor.security_protocol,
-            cipher=anchor.cipher,
+            security_protocol=stored.security_protocol,
+            cipher=stored.cipher,
             expected_channels=expected_channels,
-            typical_signal_percent=anchor.signal_percent,
+            typical_signal_percent=stored.signal_percent,
         )
         for raw in raw_networks:
             if raw.ssid != authorized.ssid:

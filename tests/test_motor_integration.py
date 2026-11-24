@@ -3,6 +3,7 @@
 import io
 import json
 from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -45,6 +46,14 @@ class LocalOpener:
 def test_live_flow_preflights_and_saves_authorized_radio(tmp_path):
     app = create_app(tmp_path / "test.db", TOKEN)
     with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as client:
+        baseline = client.post("/api/v1/networks", json={
+            "assetId": "lab-radio-01", "ssid": "LABORATORIO-DEMO",
+            "wifiStandard": "802.11ax", "securityProtocol": "WPA3",
+            "authentication": "SAE", "cipher": "CCMP", "channel": 36,
+            "signalPercent": 74, "signalDbm": None,
+            "observedAt": datetime.now(timezone.utc).isoformat(), "source": "synthetic",
+        })
+        assert baseline.status_code == 201
         permission = client.post("/api/v1/authorizations", json={
             "assetId": "lab-radio-01", "confirmed": True,
             "actorName": "Operador sintético", "scope": "passiveDiscovery",

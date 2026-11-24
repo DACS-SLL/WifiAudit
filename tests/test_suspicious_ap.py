@@ -2,7 +2,7 @@ from motor_wifi.suspicious_ap import (
     AccessPointBaseline, AccessPointObservation, evaluate_suspicious_ap,
     evaluate_suspicious_scan,
 )
-from motor_wifi.models import AuthorizedNetwork, RawNetwork
+from motor_wifi.models import AuthorizedNetwork, RawNetwork, StoredNetworkBaseline
 
 
 def baseline(authorized=None):
@@ -87,8 +87,11 @@ def test_motor_observations_produce_sanitized_alert_for_the_application():
         RawNetwork("LAB-AUTORIZADO", "02:00:00:00:00:99", "802.11n", "OPEN",
                    None, None, 6, 95),
     ]
+    inventory = {"lab-radio-01": StoredNetworkBaseline(
+        "lab-radio-01", "LAB-AUTORIZADO", "WPA3", "CCMP", 36, 70,
+    )}
     alerts = evaluate_suspicious_scan(
-        raw, authorized, local_salt="test-only-salt-1234",
+        raw, authorized, inventory, local_salt="test-only-salt-1234",
         observed_at="2026-11-24T15:00:00Z",
     )
     assert len(alerts) == 1
@@ -97,3 +100,23 @@ def test_motor_observations_produce_sanitized_alert_for_the_application():
     assert payload["level"] == "suspicious"
     assert payload["passiveAuthorizationId"] == "passive-permission-01"
     assert "02:00:00:00:00:99" not in str(payload)
+
+
+def test_unknown_radio_alerts_when_authorized_radio_is_absent_from_scan():
+    authorized = [AuthorizedNetwork(
+        asset_id="lab-radio-01", ssid="LAB-AUTORIZADO", bssid="02:00:00:00:00:01",
+        passive_authorization_id="passive-permission-01",
+    )]
+    inventory = {"lab-radio-01": StoredNetworkBaseline(
+        "lab-radio-01", "LAB-AUTORIZADO", "WPA3", "CCMP", 36, 70,
+    )}
+    raw = [RawNetwork(
+        "LAB-AUTORIZADO", "02:00:00:00:00:99", "802.11n", "OPEN", None, None, 6, 95,
+    )]
+    alerts = evaluate_suspicious_scan(
+        raw, authorized, inventory, local_salt="test-only-salt-1234",
+        observed_at="2026-11-24T15:00:00Z",
+    )
+    assert len(alerts) == 1
+    assert alerts[0].result.level == "suspicious"
+    assert "unknownRadioForAuthorizedSsid" in alerts[0].result.indicators

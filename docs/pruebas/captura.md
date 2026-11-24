@@ -21,8 +21,9 @@ o expresamente autorizados para `controlledCapture`.
 Referencia: [Intel Wireless Support for Packet Injection and Monitor Mode](https://www.intel.com/content/www/us/en/support/articles/000058933/wireless/intel-wireless-ac-products.html).
 El proveedor implementado no inyecta paquetes ni fuerza desconexiones. Si existe un
 equipo compatible, `dumpcap` limita la fuente a EAPOL mediante `ether proto 0x888e` y
-`tshark` verifica localmente el BSSID del radio, la MAC privada del cliente y los mensajes
-1–4 del four-way handshake. Esas direcciones no forman parte del resultado público ni
+`tshark` verifica localmente el BSSID del radio, la MAC privada del cliente y una secuencia
+ordenada de mensajes 1–4 del four-way handshake. Los mensajes 1/2 deben compartir contador
+de repetición y 3/4 el contador inmediatamente siguiente. Esas direcciones no forman parte del resultado público ni
 del manifiesto; la autenticación debe iniciarse manualmente en el escenario propio.
 
 La ausencia de la herramienta o de paquetes válidos no se representa como éxito. En
@@ -35,11 +36,14 @@ Implementación: `motor_wifi/controlled_capture.py`.
 
 - Valida `assetId`, `clientRef`, `sessionId`, duración y compatibilidad. Inmediatamente
   antes del proveedor consulta en la API local un `authorizationId` vigente con alcance
-  `controlledCapture`, correspondiente al mismo `assetId`.
+  `controlledCapture`, correspondiente al mismo `assetId`. Repite la consulta cada segundo
+  durante la captura y justo antes de confirmar la referencia.
 - Permite un solo trabajo activo por radio y no reintenta automáticamente.
 - Aplica tiempo límite entre 1 y 600 segundos.
 - Solo `completed` cuando existe un pcapng válido, ligado exactamente al radio, cliente
-  y sesión privados, que contiene los mensajes EAPOL 1, 2, 3 y 4 del escenario.
+  y sesión privados, que contiene la secuencia EAPOL 1, 2, 3 y 4 de un único intercambio.
+- Mensajes reunidos desde intercambios con contadores distintos se rechazan aunque el
+  conjunto observado contenga los números 1–4.
 - Un único paquete EAPOL, una identidad distinta o un intercambio incompleto termina
   en `failed`; la evidencia parcial se elimina.
 - Una captura vacía, truncada o ausente termina en `failed` y se elimina inmediatamente.
@@ -59,6 +63,7 @@ Implementación: `motor_wifi/controlled_capture.py`.
 | Tiempo límite | `running → timedOut` | Aprobado; parcial eliminado |
 | Evidencia vacía, de un paquete o identidad distinta | `running → failed` | Aprobado; nunca se marca `completed` |
 | Permiso incorrecto o revocado | `pending → failed` | Aprobado contra el backend antes del proveedor |
+| Permiso revocado durante captura | `running → cancelled` | Aprobado; `authorizationRevoked`, proveedor detenido y parcial eliminado |
 | Equipo actual | `pending → failed` | `captureToolUnavailable`, sin evidencia |
 
 Ejecutar:
@@ -83,6 +88,12 @@ Al completar una captura válida, el almacén privado crea un manifiesto fuera d
   "packetCount": 4,
   "authenticationCriterion": "eapolFourWayHandshake",
   "eapolMessageNumbers": [1, 2, 3, 4],
+  "eapolReplaySequence": [
+    {"message": 1, "replayCounter": 10},
+    {"message": 2, "replayCounter": 10},
+    {"message": 3, "replayCounter": 11},
+    {"message": 4, "replayCounter": 11}
+  ],
   "capturedAt": "<ISO-8601-UTC>",
   "expiresAt": "<ISO-8601-UTC>"
 }

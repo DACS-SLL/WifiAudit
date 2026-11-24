@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 from datetime import datetime, timedelta, timezone
 from threading import Event
 from time import monotonic, sleep
@@ -12,8 +13,10 @@ from backend.app import create_app
 from motor_wifi.controlled_capture import (
     ActiveCaptureError, BackendCapturePermissionValidator, CaptureArtifact,
     CaptureCancelled, CaptureProviderError, CaptureRequest, CaptureTimedOut,
+    CaptureValidationError,
     CompatibilityReport, ControlledCaptureService, DumpcapEapolProvider,
-    PrivateEvidenceStore, count_pcapng_packets,
+    PrivateEvidenceStore, TsharkEapolAnalyzer, count_pcapng_packets,
+    validate_capture_artifact,
 )
 from motor_wifi.discovery import AuthorizationError
 
@@ -60,8 +63,14 @@ class FakeProvider:
             while not cancel.wait(0.01):
                 pass
             raise CaptureCancelled("syntheticCancel")
-        messages = frozenset({1}) if self.mode == "singleEapol" else frozenset({1, 2, 3, 4})
-        packet_count = 1 if self.mode == "singleEapol" else 4
+        if self.mode == "singleEapol":
+            sequence = ((1, 10),)
+        elif self.mode == "mixedReplay":
+            sequence = ((1, 10), (2, 20), (3, 30), (4, 40))
+        else:
+            sequence = ((1, 10), (2, 10), (3, 11), (4, 11))
+        messages = frozenset(message for message, _ in sequence)
+        packet_count = len(sequence)
         destination.write_bytes(pcapng_with_packets(packet_count))
         return CaptureArtifact(
             destination,
@@ -71,6 +80,7 @@ class FakeProvider:
             request.session_id,
             request.authentication_criterion,
             messages,
+            sequence,
         )
 
 
@@ -118,6 +128,7 @@ def service(path, validator=None, **changes):
     return ControlledCaptureService(
         PrivateEvidenceStore(path), validator or AllowPermission(),
         purge_interval_seconds=changes.get("purge_interval_seconds", 300),
+        permission_recheck_seconds=changes.get("permission_recheck_seconds", 1),
     )
 
 
@@ -138,6 +149,7 @@ def test_completed_capture_has_private_manifest_and_sanitized_public_result(tmp_
     ("fail", "failed", "captureFailed"),
     ("timeout", "timedOut", "captureTimedOut"),
     ("singleEapol", "failed", "emptyOrInvalidEvidence"),
+    ("mixedReplay", "failed", "emptyOrInvalidEvidence"),
     ("wrongBinding", "failed", "emptyOrInvalidEvidence"),
 ])
 def test_invalid_failure_and_timeout_never_report_success(tmp_path, mode, status, error):
@@ -220,6 +232,61 @@ def test_backend_permission_is_checked_before_provider_and_honors_revocation(tmp
     assert valid["status"] == "completed"
     assert revoked["status"] == "failed" and revoked["errorCode"] == "authorizationInvalid"
     assert provider.capture_calls == 1
+
+
+def test_backend_revocation_during_capture_cancels_and_removes_partial_evidence(tmp_path):
+    app = create_app(tmp_path / "api.db", TOKEN)
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    with TestClient(app, headers=headers) as client:
+        assert client.post("/api/v1/networks", json={
+            "assetId": "lab-radio-01", "ssid": "Laboratorio sintético",
+            "observedAt": START.isoformat(), "source": "synthetic",
+        }).status_code == 201
+        permission = client.post("/api/v1/authorizations", json={
+            "assetId": "lab-radio-01", "confirmed": True,
+            "actorName": "Operador sintético", "scope": "controlledCapture",
+        }).json()["id"]
+        provider = FakeProvider("cancel")
+        with patch.dict("os.environ", {"WIFIAUDIT_API_TOKEN": TOKEN}), \
+                patch("motor_wifi.permissions.build_opener", return_value=LocalOpener(client)), \
+                ControlledCaptureService(
+                    PrivateEvidenceStore(tmp_path / "private"),
+                    BackendCapturePermissionValidator(),
+                    purge_interval_seconds=300,
+                    permission_recheck_seconds=0.01,
+                ) as capture:
+            job_id = capture.start(capture_request(permission=permission), provider)
+            for _ in range(100):
+                if capture.get(job_id)["status"] == "running":
+                    break
+                sleep(0.005)
+            assert client.post(f"/api/v1/authorizations/{permission}/revoke").status_code == 200
+            result = capture.wait(job_id, 2)
+    assert result["status"] == "cancelled"
+    assert result["errorCode"] == "authorizationRevoked"
+    assert result["evidence"] is None
+    assert not list((tmp_path / "private").iterdir())
+
+
+def test_tshark_rejects_messages_from_different_replay_counter_groups(tmp_path):
+    def packet(message, counter):
+        return {"_source": {"layers": {
+            "wlan.ra": "02:00:00:00:00:01",
+            "wlan.ta": "02:00:00:00:00:02",
+            "wlan_rsna_eapol.keydes.msgnr": str(message),
+            "wlan_rsna_eapol.keydes.replay_counter": str(counter),
+        }}}
+
+    analyzer = TsharkEapolAnalyzer("definitely-missing-tshark")
+    analyzer.executable = "tshark"
+    completed = subprocess.CompletedProcess(
+        args=[], returncode=0,
+        stdout=json.dumps([packet(1, 10), packet(2, 20), packet(3, 30), packet(4, 40)]).encode(),
+    )
+    with patch("motor_wifi.controlled_capture.subprocess.run", return_value=completed):
+        artifact = analyzer.analyze(capture_request(), tmp_path / "capture.pcapng")
+    with pytest.raises(CaptureValidationError):
+        validate_capture_artifact(capture_request(), artifact)
 
 
 def test_only_one_active_job_per_asset(tmp_path):

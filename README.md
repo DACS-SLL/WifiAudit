@@ -144,15 +144,18 @@ La ejecución con `--input` permanece sintética y no guarda nada en la API.
 EP4 incorpora un ejecutor local para `controlledCapture` con permiso previo, un trabajo
 activo por radio, estados de finalización/cancelación/fallo/tiempo límite, rechazo de
 evidencia vacía y referencia privada ligada a activo, cliente y sesión. El permiso se
-valida en el backend antes del proveedor; una captura solo es válida con los cuatro
-mensajes EAPOL del escenario autorizado. La cancelación durante el guardado elimina
+valida en el backend antes, durante y justo antes de guardar; una revocación en curso
+cancela y limpia la captura. Una evidencia solo es válida con los cuatro mensajes EAPOL
+ordenados y contadores coherentes del mismo intercambio. La cancelación durante el guardado elimina
 artefacto y manifiesto, y la retención vencida se purga automáticamente. La comprobación
 del equipo actual termina en `failed`: no hay proveedor `dumpcap` y no se atribuye una
 captura real. Ver [evidencia EP4](docs/pruebas/captura.md).
 
 EP5 añade indicadores explicables de AP sospechoso sobre metadatos autorizados, con un
 caso positivo y un falso positivo de malla. Las alertas no afirman suplantación sin
-revisión adicional. El motor entrega alertas saneadas a `POST /alerts` y la aplicación
+revisión adicional. La línea base procede del inventario guardado, así que un radio
+desconocido puede alertar aunque el legítimo no aparezca en el escaneo. El motor entrega
+alertas saneadas a `POST /alerts` y la aplicación
 podrá leerlas desde `GET /alerts`; su presentación visual corresponde a EP6. Ver
 [evidencia EP5](docs/pruebas/ap-sospechoso.md).
 

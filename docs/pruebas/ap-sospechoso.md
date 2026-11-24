@@ -9,16 +9,20 @@ hash con sal local; no se incluye en la salida pública.
 ## Integración con motor y aplicación
 
 `evaluate_suspicious_scan()` recibe las observaciones internas `RawNetwork` producidas
-por el parser de `netsh` y el inventario privado autorizado. La lectura del BSSID se usa
+por el parser de `netsh`, los radios privados autorizados y la última observación guardada
+de cada `assetId`. Seguridad, cifrado, canales y señal de referencia proceden de ese
+inventario persistido, no del escaneo que se está evaluando. La lectura del BSSID se usa
 solo en memoria para comparar y generar un `radioRef` con `WIFIAUDIT_ALERT_SALT`; ni el
 BSSID original ni la sal salen en la alerta.
 
 En una ejecución real el recorrido es:
 
-1. el motor valida todos los permisos `passiveDiscovery` y realiza el escaneo;
-2. guarda primero la observación autorizada en `POST /api/v1/networks`;
-3. entrega cada indicio `review` o `suspicious` a `POST /api/v1/alerts`;
-4. el backend vuelve a validar el permiso, persiste únicamente el resultado saneado y
+1. el motor valida todos los permisos `passiveDiscovery` y lee la línea base desde
+   `GET /api/v1/networks/{assetId}`;
+2. realiza el escaneo y evalúa todos los radios que anuncian cada SSID autorizado;
+3. guarda primero la observación autorizada en `POST /api/v1/networks`;
+4. entrega cada indicio `review` o `suspicious` a `POST /api/v1/alerts`;
+5. el backend vuelve a validar el permiso, persiste únicamente el resultado saneado y
    lo expone por `GET /api/v1/alerts` para la aplicación.
 
 La interfaz visual todavía debe consumir esa lectura en EP6. La ruta ya evita mostrar
@@ -48,6 +52,9 @@ desde un radio desconocido, seguridad OPEN, cifrado ausente y canal 6.
 Resultado esperado y obtenido: `suspicious`, con radio desconocido, degradación de
 seguridad, cifrado distinto y canal inesperado. Esto exige comprobar inventario y
 evidencia; **no demuestra por sí solo un evil twin**.
+
+El caso también se ejecuta sin incluir el BSSID legítimo en el escaneo. La línea base
+persistida permite obtener la misma alerta en vez de devolver una lista vacía.
 
 ## Falso positivo sintético
 

@@ -7,7 +7,7 @@ from urllib.parse import urlencode, quote, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from .discovery import AuthorizationError
-from .models import AuthorizedNetwork, NetworkObservation
+from .models import AuthorizedNetwork, NetworkObservation, StoredNetworkBaseline
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -51,6 +51,50 @@ def check_controlled_capture_permission(authorization_id: str, asset_id: str,
         authorization_id, asset_id, "controlledCapture", api_base,
         "No se confirmó un permiso vigente de captura controlada en la API local.",
     )
+
+
+def fetch_inventory_baselines(networks: list[AuthorizedNetwork], api_base: str) -> dict[str, StoredNetworkBaseline]:
+    """Lee la última medición guardada; nunca deriva la línea base del escaneo actual."""
+
+    opener, token = _api_client(api_base)
+    baselines: dict[str, StoredNetworkBaseline] = {}
+    for network in networks:
+        request = Request(
+            f"{api_base.rstrip('/')}/networks/{quote(network.asset_id, safe='')}",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        try:
+            with opener.open(request, timeout=5) as response:
+                if response.status == 404:
+                    continue
+                if response.status != 200:
+                    raise ValueError("La API rechazó la lectura del inventario.")
+                record = json.load(response)
+        except HTTPError as error:
+            if error.code == 404:
+                continue
+            raise AuthorizationError("No se pudo consultar el inventario guardado.") from error
+        except (URLError, OSError, ValueError) as error:
+            raise AuthorizationError("No se pudo consultar el inventario guardado.") from error
+        if (not isinstance(record, dict)
+                or record.get("assetId") != network.asset_id
+                or record.get("ssid") != network.ssid):
+            raise AuthorizationError("El inventario guardado no corresponde al radio autorizado.")
+        channel = record.get("channel")
+        signal = record.get("signalPercent")
+        if channel is not None and (not isinstance(channel, int) or not 1 <= channel <= 233):
+            raise AuthorizationError("El inventario guardado contiene un canal inválido.")
+        if signal is not None and (not isinstance(signal, int) or not 0 <= signal <= 100):
+            raise AuthorizationError("El inventario guardado contiene una señal inválida.")
+        baselines[network.asset_id] = StoredNetworkBaseline(
+            asset_id=network.asset_id,
+            ssid=network.ssid,
+            security_protocol=record.get("securityProtocol"),
+            cipher=record.get("cipher"),
+            channel=channel,
+            signal_percent=signal,
+        )
+    return baselines
 
 
 def _check_permission(authorization_id: str, asset_id: str, scope: str,
