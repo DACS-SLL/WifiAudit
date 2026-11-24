@@ -10,7 +10,10 @@ Fecha: 24/11/2026. Todas las entradas del recorrido son sintéticas y las bases 
 | Errores HTTP | Se conserva el estado 403; una respuesta de error vacía se trata sin bloquear la interfaz. |
 | Permiso o auditoría de otra red | El adaptador rechaza la respuesta. Una autorización que llega tras cambiar de red no habilita la red nueva. |
 | Informe seleccionado | Se prueban dos auditorías distintas y una inexistente; se comprueba que el informe no incluya el identificador ni el nombre del radio de prueba. |
+| Textos del informe | Ejemplos sintéticos con SSID, ID, IPv4, MAC, correo y token se omiten antes de descargar. No existe una prueba finita que garantice detectar toda información sensible en texto libre. |
 | Persistencia | El recorrido de backend recupera el mismo resultado después de recrear el servicio con la misma base temporal. |
+
+Se observó también la interfaz en `API LOCAL` con una observación sintética, autorización y auditoría completada. Tras recargar el navegador y volver al historial, la auditoría seguía visible. Las [capturas de la versión local](../manual/README.md) no contienen datos de redes reales.
 
 Ejecutar desde la raíz:
 

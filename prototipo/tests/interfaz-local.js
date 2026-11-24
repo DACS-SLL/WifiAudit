@@ -29,7 +29,7 @@ const api = {
     if (fail) throw new Error("Backend desconectado");
     return { items: [{ assetId: "lab-01", ssid: "Red sintética", wifiStandard: "802.11ax", securityProtocol: "WPA2", cipher: "CCMP", authentication: "PSK", channel: 6, signalPercent: 74, signalDbm: null, source: "synthetic", observedAt: "2026-11-19T15:00:00Z", createdAt: "2026-11-19T15:00:01Z" }, { assetId: "lab-02", ssid: "Otra red sintética" }] };
   },
-  async listAudits() { return [{ id: "audit-02", assetId: "lab-02", status: "completed", startedAt: "2026-11-19T15:00:00Z", result: { level: "unknown", explanation: "Segunda evaluación", recommendations: ["Revisar"], limitations: ["Sin evidencia"] } }]; },
+  async listAudits() { return [{ id: "audit-02", assetId: "lab-02", authorizationId: "perm-secreto", networkSnapshot: { ssid: "Red privada ejemplo" }, status: "completed", startedAt: "2026-11-19T15:00:00Z", result: { level: "unknown", explanation: "Segunda evaluación de Red privada ejemplo en 192.0.2.10 y AA:BB:CC:DD:EE:FF", recommendations: ["Revisar token=valorEjemplo y correo persona@example.invalid"], limitations: ["Sin evidencia para lab-02 ni perm-secreto"] } }]; },
   async authorize() { permissionCalls++; if (deferredAuthorization) return new Promise(resolve => { finishAuthorization = resolve; }); return { id: "perm-01", assetId: "lab-01", expiresAt: "2026-11-20T15:00:00Z" }; },
   async evaluate() { return { id: "audit-01", assetId: "lab-01", status: "completed", result: { level: "review", explanation: "Datos insuficientes para aprobar.", ruleId: "R04", rulesVersion: "2.0.0", recommendations: ["Verificar PMF"], limitations: ["Sin captura"] } }; }
 };
@@ -67,6 +67,7 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   downloaded = null;
   await click("download-report", { id: "audit-02" });
   assert(downloaded.includes("Segunda evaluación") && !downloaded.includes("Datos insuficientes para aprobar."), "El informe debe corresponder a la auditoría elegida");
+  for (const secret of ["Red privada ejemplo", "192.0.2.10", "AA:BB:CC:DD:EE:FF", "valorEjemplo", "persona@example.invalid", "lab-02", "perm-secreto"]) assert(!downloaded.includes(secret), `Se filtró ${secret}`);
   downloaded = null;
   await click("download-report", { id: "inexistente" });
   assert.equal(downloaded, null, "Una auditoría inexistente no debe descargar otro informe");

@@ -67,6 +67,15 @@ La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, nav
 ![Inventario en tablet, con datos simulados](capturas/inventario-tablet.jpg)
 ![Inventario en móvil, con datos simulados](capturas/inventario-movil.jpg)
 
+Las siguientes capturas muestran **API LOCAL** conectada al backend con una base temporal y datos sintéticos:
+
+![Inventario consultado al backend local](capturas/inventario-api-local.jpg)
+![Autorización en modo local](capturas/autorizacion-api-local.jpg)
+![Evaluación guardada por el backend local](capturas/evaluacion-api-local.jpg)
+![Historial consultado al backend local](capturas/historial-api-local.jpg)
+
+Para reproducir estas pantallas de prueba, ejecuta `python -m scripts.demo_visual` desde la raíz y abre `http://127.0.0.1:8765`. La demostración usa una base temporal y termina con Ctrl+C.
+
 ## 7. Mensajes y solución de problemas
 
 | Mensaje | Qué significa | Acción recomendada |

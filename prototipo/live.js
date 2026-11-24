@@ -9,7 +9,16 @@
   const selectedOptions = () => state.inventory.map(item => `<option value="${esc(item.assetId)}" ${item.assetId === state.selected ? "selected" : ""}>${esc(item.ssid)} · ${esc(item.assetId)}</option>`).join("");
   const result = audit => `<article class="card"><h3>Auditoría ${esc(audit.id)}</h3><p>Radio: ${esc(audit.assetId)} · ${esc(date(audit.startedAt))} · Estado: ${esc(audit.status)}</p><p><b>Nivel:</b> ${esc(audit.result?.level || "No disponible")} · <b>Regla:</b> ${esc(audit.result?.ruleId || "—")} · Versión: ${esc(audit.result?.rulesVersion || "—")}</p><p>${esc(audit.result?.explanation || "Sin explicación")}</p><h4>Recomendaciones</h4><ul>${(audit.result?.recommendations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><h4>Limitaciones</h4><ul>${(audit.result?.limitations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar informe</button></article>`;
   function downloadReport(audit) {
-    const clean = value => String(value ?? "No disponible").replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[dato omitido]").replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, "[dato omitido]");
+    const clean = value => {
+      let text = String(value ?? "No disponible");
+      for (const sensitive of [audit.assetId, audit.authorizationId, audit.networkSnapshot?.ssid]) {
+        if (sensitive && String(sensitive).length >= 3) text = text.split(String(sensitive)).join("[dato omitido]");
+      }
+      return text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[dato omitido]")
+        .replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, "[dato omitido]")
+        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[dato omitido]")
+        .replace(/\b(?:contraseña|password|token|clave|credential|credencial)\s*[:=]\s*\S+/gi, "[dato omitido]");
+    };
     const lines = ["WiFiAudit — Informe de evaluación", `Fecha: ${date(audit.startedAt)}`, `Estado: ${clean(audit.status)}`, `Nivel: ${clean(audit.result?.level)}`, `Resultado: ${clean(audit.result?.explanation)}`, "", "Recomendaciones:", ...(audit.result?.recommendations || []).map(x => `- ${clean(x)}`), "", "Limitaciones:", ...(audit.result?.limitations || []).map(x => `- ${clean(x)}`)];
     const url = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"}));
     const link = document.createElement("a"); link.href = url; link.download = "wifiaudit-informe.txt"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
