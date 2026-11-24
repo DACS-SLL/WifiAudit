@@ -87,6 +87,54 @@ class Authorization(Model):
     revokedAt: str | None
 
 
+class SuspiciousAlertInput(Model):
+    assetId: AssetId
+    passiveAuthorizationId: str = Field(min_length=1, max_length=80)
+    observedAt: datetime
+    level: Literal["review", "suspicious"]
+    score: Annotated[int, Field(strict=True, ge=30, le=100)]
+    radioRef: str = Field(pattern=r"^radio-[0-9a-f]{12}$")
+    indicators: list[str] = Field(min_length=1, max_length=10)
+    explanation: str = Field(min_length=1, max_length=500)
+    limitations: list[str] = Field(min_length=1, max_length=10)
+
+    @field_validator("observedAt")
+    @classmethod
+    def require_timezone(cls, value):
+        if value.utcoffset() is None:
+            raise ValueError("observedAt requiere zona horaria")
+        return value.astimezone(timezone.utc)
+
+    @field_validator("indicators")
+    @classmethod
+    def validate_indicators(cls, value):
+        allowed = {
+            "unknownRadioForAuthorizedSsid", "securityDowngrade", "securityMismatch",
+            "cipherMismatch", "unexpectedChannel", "abruptSignalChange",
+        }
+        if any(item not in allowed for item in value) or len(value) != len(set(value)):
+            raise ValueError("Los indicadores deben pertenecer a la versión vigente y no repetirse.")
+        return value
+
+
+class SuspiciousAlert(Model):
+    assetId: AssetId
+    observedAt: datetime
+    createdAt: datetime
+    level: Literal["review", "suspicious"]
+    score: int
+    radioRef: str
+    indicators: list[str]
+    explanation: str
+    limitations: list[str]
+
+
+class SuspiciousAlertPage(Model):
+    items: list[SuspiciousAlert]
+    limit: int
+    offset: int
+
+
 class AuditInput(Model):
     assetId: AssetId
     authorizationId: str = Field(min_length=1, max_length=80)

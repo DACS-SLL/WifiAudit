@@ -30,6 +30,18 @@ class AuthorizedNetwork:
 
 
 @dataclass(frozen=True)
+class StoredNetworkBaseline:
+    """Última medición persistida que sirve de línea base, no el escaneo actual."""
+
+    asset_id: str
+    ssid: str
+    security_protocol: str | None
+    cipher: str | None
+    channel: int | None
+    signal_percent: int | None
+
+
+@dataclass(frozen=True)
 class NetworkObservation:
     asset_id: str
     ssid: str

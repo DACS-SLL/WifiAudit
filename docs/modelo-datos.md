@@ -1,7 +1,7 @@
 # DC4 · Modelo de datos 0.3 en preparación
 
 Responsable: Daniel Casas. Revisado e integrado mediante el PR #1. El [modelo anterior](modelo-datos-v01.md)
-queda archivado. SQLite local con `PRAGMA user_version=3` y claves foráneas activas.
+queda archivado. SQLite local con `PRAGMA user_version=4` y claves foráneas activas.
 
 | Tabla | Llave | Función |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ queda archivado. SQLite local con `PRAGMA user_version=3` y claves foráneas act
 | `authorizations` | UUID interno | Permiso por `assetId`, alcance, actor declarado, concesión, vencimiento y revocación |
 | `audits` | UUID interno | Referencia activo, observación y permiso; snapshot y reglas versionadas |
 | `dictionaries` | UUID interno | Contenido privado de ensayo y metadatos; retiro lógico con `removedAt` y `content=NULL` |
+| `alerts` | UUID interno | Indicios saneados de AP sospechoso, ligados a activo, observación y permiso pasivo |
 
 Una observación nueva no sobreescribe otra. El inventario toma la más reciente según
 `observedAt`, luego `createdAt`. Una auditoría conserva la observación exacta que evaluó.
@@ -23,8 +24,8 @@ Respaldar la base y acordar un mapeo explícito antes de migrar datos reales. Si
 contenía ejemplos sintéticos prescindibles, usar una base nueva con consentimiento del
 responsable. La ruta por defecto es `data/wifiaudit.db`, fuera de Git.
 
-Una base de esquema 2 se migra automáticamente a 3 conservando observaciones y
-auditorías. Respaldar primero cualquier base real. No existe migración inversa.
+Una base de esquema 2 o 3 se migra automáticamente a 4 conservando observaciones,
+auditorías y diccionarios. Respaldar primero cualquier base real. No existe migración inversa.
 El contenido retirado puede permanecer en WAL o respaldos privados hasta su
 eliminación controlada.
 

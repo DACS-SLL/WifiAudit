@@ -20,6 +20,7 @@ from backend.controlled import DictionaryValidationError, MAX_DICTIONARY_BYTES, 
 from backend.models import (
     Audit, AuditInput, AuditPage, Authorization, AuthorizationInput,
     DictionaryPage, DictionaryRecord, ErrorResponse, Evaluation, Network, NetworkInput, NetworkPage,
+    SuspiciousAlert, SuspiciousAlertInput, SuspiciousAlertPage,
 )
 from backend.rules import evaluate
 
@@ -57,6 +58,15 @@ def public_dictionary(row):
     return {key: value for key, value in row.items() if key != "content"}
 
 
+def read_alert(row):
+    record = dict(row)
+    record.pop("id", None)
+    record.pop("authorizationId", None)
+    record["indicators"] = json.loads(record["indicators"])
+    record["limitations"] = json.loads(record["limitations"])
+    return record
+
+
 def valid_authorization(connection, authorization_id, asset_id, scope, now):
     row = connection.execute("SELECT * FROM authorizations WHERE id = ?", (authorization_id,)).fetchone()
     if (row is None or row["assetId"] != asset_id or row["scope"] != scope
@@ -80,7 +90,7 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
         raise RuntimeError("Configura WIFIAUDIT_API_TOKEN con al menos 32 caracteres aleatorios.")
     db_path = db_path or os.getenv("WIFIAUDIT_DB_PATH") or Path(__file__).resolve().parents[1] / "data" / "wifiaudit.db"
     database = Database(db_path)
-    app = FastAPI(title="WiFiAudit · API local", version="0.3.0", responses={
+    app = FastAPI(title="WiFiAudit · API local", version="0.3.1", responses={
         code: {"model": ErrorResponse} for code in (401, 403, 404, 409, 413, 422, 500, 503)
     })
     bearer = HTTPBearer(auto_error=False)
@@ -121,7 +131,7 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.3.0"}
+        return {"status": "ok", "mode": "localMetadataOnly", "version": "0.3.1"}
 
     dependencies = [Depends(authenticate)]
     prefix = "/api/v1"
@@ -228,6 +238,45 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
             ).fetchall()
         return {"items": [public_observation(dict(row)) for row in rows], "limit": limit, "offset": offset}
 
+    @app.post(prefix + "/alerts", response_model=SuspiciousAlert,
+              status_code=201, dependencies=dependencies)
+    def create_alert(body: SuspiciousAlertInput):
+        now = clock()
+        if body.observedAt > now + timedelta(minutes=5) or now - body.observedAt > timedelta(hours=24):
+            fail(422, "invalid_observed_at", "La alerta no corresponde a una observación reciente.")
+        record = body.model_dump(mode="json")
+        authorization_id = record.pop("passiveAuthorizationId")
+        record["observedAt"] = body.observedAt.isoformat()
+        record.update(id=str(uuid4()), authorizationId=authorization_id, createdAt=now.isoformat())
+        stored = {
+            **record,
+            "indicators": json.dumps(record["indicators"]),
+            "limitations": json.dumps(record["limitations"]),
+        }
+        with database.connect(write=True) as connection:
+            latest_observation(connection, body.assetId)
+            valid_authorization(connection, authorization_id, body.assetId, "passiveDiscovery", now)
+            insert(connection, "alerts", stored)
+        return read_alert(stored)
+
+    @app.get(prefix + "/alerts", response_model=SuspiciousAlertPage, dependencies=dependencies)
+    def list_alerts(assetId: str | None = None, limit: int = Query(50, ge=1, le=100),
+                    offset: int = Query(0, ge=0)):
+        with database.connect() as connection:
+            if assetId is None:
+                rows = connection.execute(
+                    "SELECT * FROM alerts ORDER BY observedAt DESC, createdAt DESC, id LIMIT ? OFFSET ?",
+                    (limit, offset),
+                ).fetchall()
+            else:
+                latest_observation(connection, assetId)
+                rows = connection.execute(
+                    "SELECT * FROM alerts WHERE assetId = ? "
+                    "ORDER BY observedAt DESC, createdAt DESC, id LIMIT ? OFFSET ?",
+                    (assetId, limit, offset),
+                ).fetchall()
+        return {"items": [read_alert(row) for row in rows], "limit": limit, "offset": offset}
+
     @app.post(prefix + "/authorizations", response_model=Authorization,
               status_code=201, dependencies=dependencies)
     def authorize(body: AuthorizationInput):
@@ -259,7 +308,10 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
              dependencies=dependencies)
     def check_authorization(identity: str, assetId: str,
                             scope: str = "passiveDiscovery"):
-        if scope not in {"passiveDiscovery", "configurationAssessment"}:
+        if scope not in {
+            "passiveDiscovery", "configurationAssessment",
+            "controlledCapture", "controlledCredentialTest",
+        }:
             fail(422, "invalid_scope", "El alcance solicitado no es válido.")
         with database.connect() as connection:
             return valid_authorization(connection, identity, assetId, scope, clock())
