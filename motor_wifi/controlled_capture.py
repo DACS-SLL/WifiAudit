@@ -20,12 +20,18 @@ import shutil
 import subprocess
 
 from backend.controlled import JobStatus, next_job_status
+from .discovery import AuthorizationError
+from .permissions import check_controlled_capture_permission
 
 
 MAX_CAPTURE_SECONDS = 10 * 60
 MAX_RETENTION_HOURS = 7 * 24
 DEFAULT_RETENTION_HOURS = 24
+DEFAULT_PURGE_INTERVAL_SECONDS = 5 * 60
 TERMINAL_STATES = {"completed", "cancelled", "timedOut", "failed"}
+AUTHENTICATION_CRITERION = "eapolFourWayHandshake"
+REQUIRED_EAPOL_MESSAGES = frozenset({1, 2, 3, 4})
+MAC_PATTERN = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 
 
 class CaptureValidationError(ValueError):
@@ -67,31 +73,47 @@ class CompatibilityReport:
 @dataclass(frozen=True)
 class CaptureRequest:
     asset_id: str
-    client_ref: str
-    session_id: str
+    authorization_id: str = field(repr=False)
+    client_ref: str = field(repr=False)
+    session_id: str = field(repr=False)
+    radio_bssid: str = field(repr=False)
+    client_mac: str = field(repr=False)
     timeout_seconds: int
     retention_hours: int = DEFAULT_RETENTION_HOURS
+    authentication_criterion: str = AUTHENTICATION_CRITERION
 
     def __post_init__(self):
         safe = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
         for label, value in (
             ("assetId", self.asset_id),
+            ("authorizationId", self.authorization_id),
             ("clientRef", self.client_ref),
             ("sessionId", self.session_id),
         ):
             if not isinstance(value, str) or not safe.fullmatch(value):
                 raise CaptureValidationError(f"{label} debe ser un identificador opaco válido.")
+        for label, value in (("radioBssid", self.radio_bssid), ("clientMac", self.client_mac)):
+            if not isinstance(value, str) or not MAC_PATTERN.fullmatch(value):
+                raise CaptureValidationError(f"{label} debe ser una dirección privada válida.")
+        if self.radio_bssid.lower() == self.client_mac.lower():
+            raise CaptureValidationError("El radio y el cliente deben ser equipos distintos.")
         if not isinstance(self.timeout_seconds, int) or not 1 <= self.timeout_seconds <= MAX_CAPTURE_SECONDS:
             raise CaptureValidationError("El límite debe estar entre 1 y 600 segundos.")
         if not isinstance(self.retention_hours, int) or not 1 <= self.retention_hours <= MAX_RETENTION_HOURS:
             raise CaptureValidationError("La retención debe estar entre 1 y 168 horas.")
+        if self.authentication_criterion != AUTHENTICATION_CRITERION:
+            raise CaptureValidationError("El criterio de autenticación no está soportado.")
 
 
 @dataclass(frozen=True)
 class CaptureArtifact:
     path: Path
     packet_count: int
-    has_authentication_exchange: bool
+    asset_id: str
+    client_ref: str
+    session_id: str
+    authentication_criterion: str
+    authentication_messages: frozenset[int]
 
 
 @dataclass(frozen=True)
@@ -100,8 +122,10 @@ class EvidenceReference:
     sha256_hex: str
     byte_size: int
     packet_count: int
+    authentication_criterion: str
     captured_at: str
     expires_at: str
+    artifact_path: Path = field(repr=False, compare=False)
 
     def to_public_dict(self):
         return {
@@ -109,6 +133,7 @@ class EvidenceReference:
             "sha256": self.sha256_hex,
             "byteSize": self.byte_size,
             "packetCount": self.packet_count,
+            "authenticationCriterion": self.authentication_criterion,
             "capturedAt": self.captured_at,
             "expiresAt": self.expires_at,
         }
@@ -146,6 +171,20 @@ class CaptureProvider(Protocol):
     def capture(self, request: CaptureRequest, destination: Path, cancel: Event) -> CaptureArtifact: ...
 
 
+class CapturePermissionValidator(Protocol):
+    def check(self, request: CaptureRequest) -> None: ...
+
+
+class BackendCapturePermissionValidator:
+    def __init__(self, api_base: str = "http://127.0.0.1:8000/api/v1"):
+        self.api_base = api_base
+
+    def check(self, request: CaptureRequest) -> None:
+        check_controlled_capture_permission(
+            request.authorization_id, request.asset_id, self.api_base
+        )
+
+
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -180,19 +219,100 @@ def count_pcapng_packets(data: bytes) -> int:
     return count
 
 
-class DumpcapEapolProvider:
-    """Captura solo EAPOL del cliente local; nunca fuerza reconexión ni inyecta paquetes."""
+def validate_capture_artifact(request: CaptureRequest, artifact: CaptureArtifact) -> None:
+    """Exige identidad exacta y el intercambio EAPOL 1–4 del escenario autorizado."""
 
-    def __init__(self, interface: str, executable: str = "dumpcap"):
+    if (
+        artifact.asset_id != request.asset_id
+        or artifact.client_ref != request.client_ref
+        or artifact.session_id != request.session_id
+    ):
+        raise CaptureValidationError("La evidencia no corresponde al radio, cliente y sesión autorizados.")
+    if artifact.authentication_criterion != request.authentication_criterion:
+        raise CaptureValidationError("La evidencia no cumple el criterio autorizado.")
+    if artifact.packet_count < 4 or not REQUIRED_EAPOL_MESSAGES.issubset(
+        artifact.authentication_messages
+    ):
+        raise CaptureValidationError("La evidencia no contiene el intercambio EAPOL 1–4 completo.")
+
+
+def _walk_layer_values(value, key=""):
+    if isinstance(value, dict):
+        for child_key, child_value in value.items():
+            yield from _walk_layer_values(child_value, child_key)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _walk_layer_values(child, key)
+    else:
+        yield key, str(value)
+
+
+class TsharkEapolAnalyzer:
+    """Verifica localmente identidades 802.11 y números del four-way handshake."""
+
+    def __init__(self, executable: str = "tshark"):
+        self.executable = shutil.which(executable)
+
+    def analyze(self, request: CaptureRequest, path: Path) -> CaptureArtifact:
+        if self.executable is None:
+            raise CaptureProviderError("captureAnalyzerUnavailable")
+        completed = subprocess.run(
+            [self.executable, "-n", "-r", str(path), "-Y", "eapol", "-T", "json"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if completed.returncode != 0:
+            raise CaptureProviderError("captureAnalyzerFailed")
+        try:
+            packets = json.loads(completed.stdout)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise CaptureProviderError("captureAnalyzerFailed") from error
+        messages: set[int] = set()
+        matched_packets = 0
+        radio = request.radio_bssid.lower()
+        client = request.client_mac.lower()
+        for packet in packets if isinstance(packets, list) else []:
+            layers = packet.get("_source", {}).get("layers", {}) if isinstance(packet, dict) else {}
+            addresses: set[str] = set()
+            packet_messages: set[int] = set()
+            for key, value in _walk_layer_values(layers):
+                lowered_key = key.lower()
+                addresses.update(item.lower() for item in MAC_PATTERN.findall(value))
+                if "keydes.msgnr" in lowered_key:
+                    for number in re.findall(r"\b[1-4]\b", value):
+                        packet_messages.add(int(number))
+            if radio in addresses and client in addresses and packet_messages:
+                matched_packets += 1
+                messages.update(packet_messages)
+        return CaptureArtifact(
+            path=path,
+            packet_count=matched_packets,
+            asset_id=request.asset_id,
+            client_ref=request.client_ref,
+            session_id=request.session_id,
+            authentication_criterion=request.authentication_criterion,
+            authentication_messages=frozenset(messages),
+        )
+
+
+class DumpcapEapolProvider:
+    """Captura solo EAPOL; nunca fuerza reconexión ni inyecta paquetes."""
+
+    def __init__(self, interface: str, executable: str = "dumpcap", analyzer: TsharkEapolAnalyzer | None = None):
         if not isinstance(interface, str) or not re.fullmatch(r"[A-Za-z0-9 ._{}:-]{1,120}", interface):
             raise CaptureValidationError("La interfaz de captura no es válida.")
         self.interface = interface
         self.executable = shutil.which(executable)
+        self.analyzer = analyzer or TsharkEapolAnalyzer()
 
     def compatibility(self) -> CompatibilityReport:
         if self.executable is None:
-            return CompatibilityReport(False, "dumpcap", "localClientEapol", "captureToolUnavailable")
-        return CompatibilityReport(True, "dumpcap", "localClientEapol")
+            return CompatibilityReport(False, "dumpcap+tshark", "verifiedFourWayHandshake", "captureToolUnavailable")
+        if self.analyzer.executable is None:
+            return CompatibilityReport(False, "dumpcap+tshark", "verifiedFourWayHandshake", "captureAnalyzerUnavailable")
+        return CompatibilityReport(True, "dumpcap+tshark", "verifiedFourWayHandshake")
 
     def capture(self, request: CaptureRequest, destination: Path, cancel: Event) -> CaptureArtifact:
         report = self.compatibility()
@@ -229,34 +349,39 @@ class DumpcapEapolProvider:
             raise CaptureProviderError("captureToolFailed")
         if not destination.exists():
             raise CaptureProviderError("captureArtifactMissing")
-        packet_count = count_pcapng_packets(destination.read_bytes())
-        return CaptureArtifact(destination, packet_count, packet_count > 0)
+        count_pcapng_packets(destination.read_bytes())
+        return self.analyzer.analyze(request, destination)
 
 
 class PrivateEvidenceStore:
-    def __init__(self, private_dir: str | Path):
+    def __init__(self, private_dir: str | Path, clock: Callable[[], datetime] = utc_now):
         self.private_dir = Path(private_dir).resolve()
         self.private_dir.mkdir(parents=True, exist_ok=True)
+        self.clock = clock
+        self._lock = Lock()
 
     def artifact_path(self, job_id: str) -> Path:
         return self.private_dir / f"{job_id}.pcapng"
 
     def record(self, request: CaptureRequest, artifact: CaptureArtifact) -> EvidenceReference:
+        validate_capture_artifact(request, artifact)
         path = artifact.path.resolve()
         if not path.is_relative_to(self.private_dir):
             raise CaptureValidationError("La evidencia debe permanecer en el directorio privado.")
         content = path.read_bytes()
-        if not content or artifact.packet_count <= 0 or not artifact.has_authentication_exchange:
-            raise CaptureValidationError("Una captura vacía o sin autenticación no es evidencia válida.")
-        captured_at = utc_now()
+        if not content:
+            raise CaptureValidationError("Una captura vacía no es evidencia válida.")
+        captured_at = self.clock()
         expires_at = captured_at + timedelta(hours=request.retention_hours)
         reference = EvidenceReference(
             reference_id=str(uuid4()),
             sha256_hex=sha256(content).hexdigest(),
             byte_size=len(content),
             packet_count=artifact.packet_count,
+            authentication_criterion=artifact.authentication_criterion,
             captured_at=captured_at.isoformat(),
             expires_at=expires_at.isoformat(),
+            artifact_path=path,
         )
         manifest = {
             "referenceId": reference.reference_id,
@@ -264,51 +389,96 @@ class PrivateEvidenceStore:
             "clientRef": request.client_ref,
             "sessionId": request.session_id,
             "artifactPath": str(path),
+            "eapolMessageNumbers": sorted(artifact.authentication_messages),
             **reference.to_public_dict(),
         }
-        (self.private_dir / f"{reference.reference_id}.json").write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        manifest_path = self.private_dir / f"{reference.reference_id}.json"
+        temporary = manifest_path.with_suffix(".json.tmp")
+        with self._lock:
+            try:
+                temporary.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+                temporary.replace(manifest_path)
+            finally:
+                if temporary.exists():
+                    temporary.unlink()
         return reference
 
     def discard(self, path: Path):
         resolved = path.resolve()
-        if resolved.is_relative_to(self.private_dir) and resolved.exists():
-            resolved.unlink()
+        with self._lock:
+            if resolved.is_relative_to(self.private_dir) and resolved.exists():
+                resolved.unlink()
+
+    def discard_reference(self, reference: EvidenceReference):
+        manifest = self.private_dir / f"{reference.reference_id}.json"
+        with self._lock:
+            if reference.artifact_path.is_relative_to(self.private_dir) and reference.artifact_path.exists():
+                reference.artifact_path.unlink()
+            if manifest.exists():
+                manifest.unlink()
 
     def purge_expired(self, now: datetime | None = None) -> int:
-        now = now or utc_now()
+        now = now or self.clock()
         removed = 0
-        for manifest_path in self.private_dir.glob("*.json"):
-            try:
-                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                expires = datetime.fromisoformat(manifest["expiresAt"])
-                artifact = Path(manifest["artifactPath"]).resolve()
-            except (OSError, ValueError, KeyError, json.JSONDecodeError):
-                continue
-            if expires <= now:
-                if artifact.is_relative_to(self.private_dir) and artifact.exists():
-                    artifact.unlink()
-                manifest_path.unlink()
-                removed += 1
+        with self._lock:
+            for manifest_path in self.private_dir.glob("*.json"):
+                try:
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    expires = datetime.fromisoformat(manifest["expiresAt"])
+                    artifact = Path(manifest["artifactPath"]).resolve()
+                except (OSError, ValueError, KeyError, json.JSONDecodeError):
+                    continue
+                if expires <= now:
+                    if artifact.is_relative_to(self.private_dir) and artifact.exists():
+                        artifact.unlink()
+                    manifest_path.unlink()
+                    removed += 1
         return removed
 
 
-class ControlledCaptureService:
-    def __init__(self, store: PrivateEvidenceStore):
+class EvidenceRetentionScheduler:
+    """Purga al iniciar y después con un intervalo fijo hasta cerrar el servicio."""
+
+    def __init__(self, store: PrivateEvidenceStore, interval_seconds: float):
+        if interval_seconds <= 0:
+            raise ValueError("El intervalo de purga debe ser positivo.")
         self.store = store
+        self.interval_seconds = interval_seconds
+        self._stop = Event()
+        self.store.purge_expired()
+        self._thread = Thread(target=self._run, name="evidence-retention-purge", daemon=True)
+        self._thread.start()
+
+    def _run(self):
+        while not self._stop.wait(self.interval_seconds):
+            try:
+                self.store.purge_expired()
+            except OSError:
+                continue
+
+    def close(self):
+        self._stop.set()
+        self._thread.join(timeout=1)
+
+
+class ControlledCaptureService:
+    def __init__(
+        self,
+        store: PrivateEvidenceStore,
+        permission_validator: CapturePermissionValidator,
+        purge_interval_seconds: float = DEFAULT_PURGE_INTERVAL_SECONDS,
+    ):
+        self.store = store
+        self.permission_validator = permission_validator
         self._jobs: dict[str, CaptureJob] = {}
         self._threads: dict[str, Thread] = {}
         self._cancel: dict[str, Event] = {}
         self._active_assets: set[str] = set()
         self._lock = Lock()
+        self._retention = EvidenceRetentionScheduler(store, purge_interval_seconds)
 
-    def start(
-        self,
-        request: CaptureRequest,
-        provider: CaptureProvider,
-        permission_check: Callable[[CaptureRequest], bool],
-    ) -> str:
+    def start(self, request: CaptureRequest, provider: CaptureProvider) -> str:
+        self.store.purge_expired()
         with self._lock:
             if request.asset_id in self._active_assets:
                 raise ActiveCaptureError("Ya existe una captura activa para el radio.")
@@ -319,7 +489,7 @@ class ControlledCaptureService:
             self._active_assets.add(request.asset_id)
             thread = Thread(
                 target=self._run,
-                args=(job.id, provider, permission_check),
+                args=(job.id, provider),
                 name=f"controlled-capture-{job.id}",
                 daemon=True,
             )
@@ -327,75 +497,132 @@ class ControlledCaptureService:
             thread.start()
             return job.id
 
-    def _run(self, job_id, provider, permission_check):
-        job = self._jobs[job_id]
-        destination = self.store.artifact_path(job_id)
-        try:
-            if job.status == "cancelled":
-                return
-            if not permission_check(job.request):
-                self._fail(job, "authorizationInvalid")
-                return
-            compatibility = provider.compatibility()
-            if not compatibility.compatible:
-                self._fail(job, compatibility.reason_code or "equipmentIncompatible")
-                return
-            if self._cancel[job_id].is_set() or job.status == "cancelled":
-                return
-            job.status = next_job_status(job.status, "start")
-            job.started_at = utc_now().isoformat()
-            artifact = provider.capture(job.request, destination, self._cancel[job_id])
-            if self._cancel[job_id].is_set():
-                job.status = next_job_status(job.status, "cancel")
-                if job.status == "cancelRequested":
-                    job.status = next_job_status(job.status, "acknowledgeCancel")
-                self.store.discard(destination)
-                return
-            try:
-                job.evidence = self.store.record(job.request, artifact)
-            except CaptureValidationError:
-                self.store.discard(destination)
-                self._fail(job, "emptyOrInvalidEvidence")
-                return
-            job.status = next_job_status(job.status, "finish")
-        except CaptureCancelled:
-            self.store.discard(destination)
-            if job.status == "running":
-                job.status = next_job_status(job.status, "cancel")
-            if job.status == "cancelRequested":
-                job.status = next_job_status(job.status, "acknowledgeCancel")
-        except CaptureTimedOut:
-            self.store.discard(destination)
-            job.status = next_job_status(job.status, "timeout")
-            job.error_code = "captureTimedOut"
-        except Exception:
-            self.store.discard(destination)
-            self._fail(job, "captureFailed")
-        finally:
-            if job.status in TERMINAL_STATES:
-                job.finished_at = job.finished_at or utc_now().isoformat()
-            with self._lock:
-                self._active_assets.discard(job.request.asset_id)
+    def _acknowledge_cancel_locked(self, job: CaptureJob):
+        if job.status == "pending":
+            job.status = next_job_status(job.status, "cancel")
+        elif job.status == "running":
+            job.status = next_job_status(job.status, "cancel")
+        if job.status == "cancelRequested":
+            job.status = next_job_status(job.status, "acknowledgeCancel")
+        job.evidence = None
+        job.error_code = None
 
-    def _fail(self, job: CaptureJob, code: str):
+    def _fail_locked(self, job: CaptureJob, code: str):
         if job.status not in TERMINAL_STATES:
             job.status = next_job_status(job.status, "fail")
         job.error_code = code
         job.finished_at = utc_now().isoformat()
 
-    def cancel(self, job_id: str) -> dict:
+    def _run(self, job_id: str, provider: CaptureProvider):
         job = self._jobs[job_id]
+        cancel = self._cancel[job_id]
+        destination = self.store.artifact_path(job_id)
+        reference: EvidenceReference | None = None
+        try:
+            with self._lock:
+                if cancel.is_set() or job.status == "cancelled":
+                    self._acknowledge_cancel_locked(job)
+                    return
+            self.permission_validator.check(job.request)
+            compatibility = provider.compatibility()
+            if not compatibility.compatible:
+                with self._lock:
+                    if cancel.is_set():
+                        self._acknowledge_cancel_locked(job)
+                    else:
+                        self._fail_locked(job, compatibility.reason_code or "equipmentIncompatible")
+                return
+            with self._lock:
+                if cancel.is_set() or job.status == "cancelled":
+                    self._acknowledge_cancel_locked(job)
+                    return
+                job.status = next_job_status(job.status, "start")
+                job.started_at = utc_now().isoformat()
+            artifact = provider.capture(job.request, destination, cancel)
+            if cancel.is_set():
+                with self._lock:
+                    self._acknowledge_cancel_locked(job)
+                self.store.discard(destination)
+                return
+            try:
+                reference = self.store.record(job.request, artifact)
+            except CaptureValidationError:
+                self.store.discard(destination)
+                with self._lock:
+                    if cancel.is_set() or job.status == "cancelRequested":
+                        self._acknowledge_cancel_locked(job)
+                    else:
+                        self._fail_locked(job, "emptyOrInvalidEvidence")
+                return
+
+            discard_reference = False
+            with self._lock:
+                if cancel.is_set() or job.status == "cancelRequested":
+                    self._acknowledge_cancel_locked(job)
+                    discard_reference = True
+                else:
+                    job.evidence = reference
+                    job.status = next_job_status(job.status, "finish")
+            if discard_reference:
+                self.store.discard_reference(reference)
+        except AuthorizationError:
+            self.store.discard(destination)
+            with self._lock:
+                if cancel.is_set() or job.status in {"cancelRequested", "cancelled"}:
+                    self._acknowledge_cancel_locked(job)
+                else:
+                    self._fail_locked(job, "authorizationInvalid")
+        except CaptureCancelled:
+            self.store.discard(destination)
+            with self._lock:
+                self._acknowledge_cancel_locked(job)
+        except CaptureTimedOut:
+            self.store.discard(destination)
+            with self._lock:
+                if cancel.is_set() or job.status == "cancelRequested":
+                    self._acknowledge_cancel_locked(job)
+                else:
+                    job.status = next_job_status(job.status, "timeout")
+                    job.error_code = "captureTimedOut"
+        except Exception:
+            if reference is not None:
+                self.store.discard_reference(reference)
+            else:
+                self.store.discard(destination)
+            with self._lock:
+                if cancel.is_set() or job.status in {"cancelRequested", "cancelled"}:
+                    self._acknowledge_cancel_locked(job)
+                else:
+                    self._fail_locked(job, "captureFailed")
+        finally:
+            with self._lock:
+                if job.status in TERMINAL_STATES:
+                    job.finished_at = job.finished_at or utc_now().isoformat()
+                self._active_assets.discard(job.request.asset_id)
+
+    def cancel(self, job_id: str) -> dict:
         with self._lock:
+            job = self._jobs[job_id]
             job.status = next_job_status(job.status, "cancel")
             self._cancel[job_id].set()
             if job.status == "cancelled":
                 job.finished_at = utc_now().isoformat()
                 self._active_assets.discard(job.request.asset_id)
-        return job.to_public_dict()
+            return job.to_public_dict()
 
     def wait(self, job_id: str, timeout: float | None = None) -> dict:
         self._threads[job_id].join(timeout)
-        return self._jobs[job_id].to_public_dict()
+        return self.get(job_id)
 
     def get(self, job_id: str) -> dict:
-        return self._jobs[job_id].to_public_dict()
+        with self._lock:
+            return self._jobs[job_id].to_public_dict()
+
+    def close(self):
+        self._retention.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close()

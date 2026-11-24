@@ -20,8 +20,10 @@ o expresamente autorizados para `controlledCapture`.
 
 Referencia: [Intel Wireless Support for Packet Injection and Monitor Mode](https://www.intel.com/content/www/us/en/support/articles/000058933/wireless/intel-wireless-ac-products.html).
 El proveedor implementado no inyecta paquetes ni fuerza desconexiones. Si existe un
-equipo compatible, limita la fuente a EAPOL del cliente local mediante el filtro
-`ether proto 0x888e`; la autenticación debe iniciarse manualmente en el escenario propio.
+equipo compatible, `dumpcap` limita la fuente a EAPOL mediante `ether proto 0x888e` y
+`tshark` verifica localmente el BSSID del radio, la MAC privada del cliente y los mensajes
+1–4 del four-way handshake. Esas direcciones no forman parte del resultado público ni
+del manifiesto; la autenticación debe iniciarse manualmente en el escenario propio.
 
 La ausencia de la herramienta o de paquetes válidos no se representa como éxito. En
 este equipo no se ejecutó una captura física y EP4 no debe presentarse como evidencia
@@ -31,14 +33,18 @@ real completada hasta disponer de un proveedor aprobado y compatible.
 
 Implementación: `motor_wifi/controlled_capture.py`.
 
-- Valida `assetId`, `clientRef`, `sessionId`, permiso, duración y compatibilidad antes
-  de iniciar el proveedor.
+- Valida `assetId`, `clientRef`, `sessionId`, duración y compatibilidad. Inmediatamente
+  antes del proveedor consulta en la API local un `authorizationId` vigente con alcance
+  `controlledCapture`, correspondiente al mismo `assetId`.
 - Permite un solo trabajo activo por radio y no reintenta automáticamente.
 - Aplica tiempo límite entre 1 y 600 segundos.
-- Solo `completed` cuando existe un pcapng válido con al menos un bloque de paquete y
-  el proveedor declara intercambio de autenticación.
+- Solo `completed` cuando existe un pcapng válido, ligado exactamente al radio, cliente
+  y sesión privados, que contiene los mensajes EAPOL 1, 2, 3 y 4 del escenario.
+- Un único paquete EAPOL, una identidad distinta o un intercambio incompleto termina
+  en `failed`; la evidencia parcial se elimina.
 - Una captura vacía, truncada o ausente termina en `failed` y se elimina inmediatamente.
-- Cancelación durante ejecución pasa por `cancelRequested` y termina en `cancelled`.
+- Cancelación durante ejecución o guardado pasa por `cancelRequested` y termina en
+  `cancelled`; el commit de referencia es atómico y retira archivo y manifiesto.
 - El resultado público no contiene cliente, sesión, ruta privada ni contenido capturado.
 
 ## Estados y resultados
@@ -48,10 +54,11 @@ Implementación: `motor_wifi/controlled_capture.py`.
 | Inicio autorizado y compatible | `pending → running` | Aprobado con proveedor sintético identificado |
 | Evidencia no vacía y válida | `running → completed` | Aprobado; referencia pública saneada |
 | Cancelación solicitada | `running → cancelRequested → cancelled` | Aprobado e idempotente |
+| Cancelación durante guardado | `running → cancelRequested → cancelled` | Aprobado; sin referencia, archivo ni manifiesto |
 | Proveedor falla | `running → failed` | Aprobado; parcial eliminado |
 | Tiempo límite | `running → timedOut` | Aprobado; parcial eliminado |
-| Evidencia vacía | `running → failed` | Aprobado; nunca se marca `completed` |
-| Permiso incorrecto | `pending → failed` | Aprobado antes del proveedor |
+| Evidencia vacía, de un paquete o identidad distinta | `running → failed` | Aprobado; nunca se marca `completed` |
+| Permiso incorrecto o revocado | `pending → failed` | Aprobado contra el backend antes del proveedor |
 | Equipo actual | `pending → failed` | `captureToolUnavailable`, sin evidencia |
 
 Ejecutar:
@@ -74,6 +81,8 @@ Al completar una captura válida, el almacén privado crea un manifiesto fuera d
   "sha256": "<integridad>",
   "byteSize": 1234,
   "packetCount": 4,
+  "authenticationCriterion": "eapolFourWayHandshake",
+  "eapolMessageNumbers": [1, 2, 3, 4],
   "capturedAt": "<ISO-8601-UTC>",
   "expiresAt": "<ISO-8601-UTC>"
 }
@@ -88,7 +97,9 @@ privado. Un `clientRef` es un alias local; no debe ser una MAC ni un dato person
 - Evidencia válida y manifiesto privado: **24 horas por defecto**, configurable de
   1 a 168 horas, para permitir revisión del laboratorio.
 - Evidencia vacía, fallida, cancelada o vencida: eliminación inmediata.
-- `purge_expired()` elimina archivo y manifiesto al vencer el plazo.
+- El servicio ejecuta `purge_expired()` al iniciar, antes de cada trabajo y cada cinco
+  minutos mientras permanezca activo. La prueba usa un reloj controlado y confirma que
+  archivo y manifiesto vencidos desaparecen sin invocación manual.
 - El backend aún no persiste trabajos. Para DC5 se propone conservar únicamente el
   resultado saneado durante 30 días; Daniel debe aprobar o modificar ese plazo.
 - SQLite, WAL y respaldos privados requieren una política adicional de borrado seguro.

@@ -124,6 +124,30 @@ def test_valid_passive_permission_and_separate_assessment(service):
     assert audit(client, "lab-radio-01", assess).status_code == 201
 
 
+def test_suspicious_alert_reaches_application_only_with_live_passive_permission(service):
+    client, _, time = service
+    assert observation(client).status_code == 201
+    passive = permit(client, scope="passiveDiscovery")
+    body = {
+        "assetId": "lab-radio-01",
+        "passiveAuthorizationId": passive,
+        "observedAt": time[0].isoformat(),
+        "level": "suspicious",
+        "score": 75,
+        "radioRef": "radio-0123456789ab",
+        "indicators": ["unknownRadioForAuthorizedSsid", "securityDowngrade"],
+        "explanation": "Indicios sintéticos para revisión.",
+        "limitations": ["El SSID compartido no demuestra suplantación."],
+    }
+    created = client.post("/api/v1/alerts", json=body)
+    assert created.status_code == 201, created.text
+    assert "passiveAuthorizationId" not in created.json()
+    assert client.get("/api/v1/alerts").json()["items"] == [created.json()]
+    assert client.post(f"/api/v1/authorizations/{passive}/revoke").status_code == 200
+    assert client.post("/api/v1/alerts", json={**body, "radioRef": "radio-abcdef012345"}).status_code == 403
+    assert len(client.get("/api/v1/alerts").json()["items"]) == 1
+
+
 def test_timestamp_unit_and_identity_validation(service):
     client, _, time = service
     cases = [

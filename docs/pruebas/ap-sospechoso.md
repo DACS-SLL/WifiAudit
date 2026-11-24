@@ -6,6 +6,26 @@ El módulo compara metadatos con un inventario autorizado. Genera **indicios par
 no una afirmación de suplantación. El BSSID de entrada se transforma en `radioRef` mediante
 hash con sal local; no se incluye en la salida pública.
 
+## Integración con motor y aplicación
+
+`evaluate_suspicious_scan()` recibe las observaciones internas `RawNetwork` producidas
+por el parser de `netsh` y el inventario privado autorizado. La lectura del BSSID se usa
+solo en memoria para comparar y generar un `radioRef` con `WIFIAUDIT_ALERT_SALT`; ni el
+BSSID original ni la sal salen en la alerta.
+
+En una ejecución real el recorrido es:
+
+1. el motor valida todos los permisos `passiveDiscovery` y realiza el escaneo;
+2. guarda primero la observación autorizada en `POST /api/v1/networks`;
+3. entrega cada indicio `review` o `suspicious` a `POST /api/v1/alerts`;
+4. el backend vuelve a validar el permiso, persiste únicamente el resultado saneado y
+   lo expone por `GET /api/v1/alerts` para la aplicación.
+
+La interfaz visual todavía debe consumir esa lectura en EP6. La ruta ya evita mostrar
+datos anteriores si el envío falla y no recibe BSSID, SSID ajenos ni permiso en su
+respuesta. Sin `WIFIAUDIT_ALERT_SALT` el motor no produce alertas para evitar un hash
+inestable; una sal configurada debe tener al menos 16 caracteres y conservarse fuera de Git.
+
 ## Indicadores
 
 | Indicador | Peso | Interpretación |

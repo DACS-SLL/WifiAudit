@@ -1,6 +1,8 @@
 from motor_wifi.suspicious_ap import (
     AccessPointBaseline, AccessPointObservation, evaluate_suspicious_ap,
+    evaluate_suspicious_scan,
 )
+from motor_wifi.models import AuthorizedNetwork, RawNetwork
 
 
 def baseline(authorized=None):
@@ -72,3 +74,26 @@ def test_invalid_identifiers_and_ranges_are_rejected_before_scoring():
         AccessPointObservation("LAB", "02:00:00:00:00:01", "WPA3", "CCMP", 999, 70)
     with pytest.raises(ValueError):
         AccessPointObservation("LAB", "02:00:00:00:00:01", "WPA3", "CCMP", 36, 101)
+
+
+def test_motor_observations_produce_sanitized_alert_for_the_application():
+    authorized = [AuthorizedNetwork(
+        asset_id="lab-radio-01", ssid="LAB-AUTORIZADO", bssid="02:00:00:00:00:01",
+        passive_authorization_id="passive-permission-01",
+    )]
+    raw = [
+        RawNetwork("LAB-AUTORIZADO", "02:00:00:00:00:01", "802.11ax", "WPA3",
+                   "SAE", "CCMP", 36, 70),
+        RawNetwork("LAB-AUTORIZADO", "02:00:00:00:00:99", "802.11n", "OPEN",
+                   None, None, 6, 95),
+    ]
+    alerts = evaluate_suspicious_scan(
+        raw, authorized, local_salt="test-only-salt-1234",
+        observed_at="2026-11-24T15:00:00Z",
+    )
+    assert len(alerts) == 1
+    payload = alerts[0].to_api_dict()
+    assert payload["assetId"] == "lab-radio-01"
+    assert payload["level"] == "suspicious"
+    assert payload["passiveAuthorizationId"] == "passive-permission-01"
+    assert "02:00:00:00:00:99" not in str(payload)

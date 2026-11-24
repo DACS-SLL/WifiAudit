@@ -39,7 +39,16 @@ CREATE TABLE dictionaries (
     removedAt TEXT, content BLOB
 );
 CREATE INDEX dictionaries_active_date ON dictionaries(removedAt, createdAt DESC);
-PRAGMA user_version = 3;
+CREATE TABLE alerts (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    authorizationId TEXT NOT NULL, observedAt TEXT NOT NULL, createdAt TEXT NOT NULL,
+    level TEXT NOT NULL CHECK(level IN ('review', 'suspicious')),
+    score INTEGER NOT NULL, radioRef TEXT NOT NULL, indicators TEXT NOT NULL,
+    explanation TEXT NOT NULL, limitations TEXT NOT NULL,
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
+);
+CREATE INDEX alerts_asset_date ON alerts(assetId, observedAt DESC, createdAt DESC);
+PRAGMA user_version = 4;
 """
 
 MIGRATE_V2_TO_V3 = """
@@ -52,6 +61,19 @@ CREATE INDEX dictionaries_active_date ON dictionaries(removedAt, createdAt DESC)
 PRAGMA user_version = 3;
 """
 
+MIGRATE_V3_TO_V4 = """
+CREATE TABLE alerts (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    authorizationId TEXT NOT NULL, observedAt TEXT NOT NULL, createdAt TEXT NOT NULL,
+    level TEXT NOT NULL CHECK(level IN ('review', 'suspicious')),
+    score INTEGER NOT NULL, radioRef TEXT NOT NULL, indicators TEXT NOT NULL,
+    explanation TEXT NOT NULL, limitations TEXT NOT NULL,
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
+);
+CREATE INDEX alerts_asset_date ON alerts(assetId, observedAt DESC, createdAt DESC);
+PRAGMA user_version = 4;
+"""
+
 
 class Database:
     def __init__(self, path):
@@ -61,10 +83,15 @@ class Database:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-            elif version == 2:
+                version = 4
+            if version == 2:
                 connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V2_TO_V3 + "\nCOMMIT;")
-            elif version != 3:
-                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 3.")
+                version = 3
+            if version == 3:
+                connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V3_TO_V4 + "\nCOMMIT;")
+                version = 4
+            if version != 4:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 4.")
 
     @contextmanager
     def connect(self, write=False):

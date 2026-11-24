@@ -7,6 +7,8 @@ from hashlib import sha256
 from typing import Literal
 import re
 
+from .models import AuthorizedNetwork, RawNetwork, utc_now
+
 
 AlertLevel = Literal["none", "review", "suspicious"]
 
@@ -63,6 +65,24 @@ class SuspiciousApResult:
             "indicators": list(self.indicators),
             "explanation": self.explanation,
             "limitations": list(self.limitations),
+        }
+
+
+@dataclass(frozen=True)
+class SuspiciousApAlert:
+    asset_id: str
+    passive_authorization_id: str | None
+    observed_at: str
+    result: SuspiciousApResult
+
+    def to_api_dict(self):
+        if not self.passive_authorization_id:
+            raise ValueError("Una alerta detectada requiere passiveAuthorizationId.")
+        return {
+            "assetId": self.asset_id,
+            "passiveAuthorizationId": self.passive_authorization_id,
+            "observedAt": self.observed_at,
+            **self.result.to_dict(),
         }
 
 
@@ -156,3 +176,70 @@ def evaluate_suspicious_ap(
         level, min(score, 100), opaque_radio_ref(observation.bssid, local_salt),
         tuple(indicators), explanation, limitations,
     )
+
+
+def evaluate_suspicious_scan(
+    raw_networks: list[RawNetwork],
+    authorized_networks: list[AuthorizedNetwork],
+    *,
+    local_salt: str,
+    observed_at: str | None = None,
+) -> list[SuspiciousApAlert]:
+    """Convierte observaciones internas del motor en alertas saneadas por activo."""
+
+    timestamp = observed_at or utc_now()
+    alerts: list[SuspiciousApAlert] = []
+    seen: set[tuple[str, str, tuple[str, ...]]] = set()
+    for authorized in authorized_networks:
+        anchors = [
+            item for item in raw_networks
+            if item.ssid == authorized.ssid and item.bssid.lower() == authorized.bssid.lower()
+        ]
+        if not anchors:
+            continue
+        anchor = anchors[0]
+        authorized_bssids = frozenset(
+            item.bssid for item in authorized_networks if item.ssid == authorized.ssid
+        )
+        expected_channels = frozenset(
+            item.channel for item in raw_networks
+            if item.ssid == authorized.ssid
+            and item.bssid.lower() in {value.lower() for value in authorized_bssids}
+            and item.channel is not None
+        )
+        baseline = AccessPointBaseline(
+            ssid_alias=authorized.ssid,
+            authorized_bssids=authorized_bssids,
+            security_protocol=anchor.security_protocol,
+            cipher=anchor.cipher,
+            expected_channels=expected_channels,
+            typical_signal_percent=anchor.signal_percent,
+        )
+        for raw in raw_networks:
+            if raw.ssid != authorized.ssid:
+                continue
+            result = evaluate_suspicious_ap(
+                baseline,
+                AccessPointObservation(
+                    ssid_alias=raw.ssid,
+                    bssid=raw.bssid,
+                    security_protocol=raw.security_protocol,
+                    cipher=raw.cipher,
+                    channel=raw.channel,
+                    signal_percent=raw.signal_percent,
+                ),
+                local_salt=local_salt,
+            )
+            if result.level == "none":
+                continue
+            key = (authorized.asset_id, result.radio_ref, result.indicators)
+            if key in seen:
+                continue
+            seen.add(key)
+            alerts.append(SuspiciousApAlert(
+                asset_id=authorized.asset_id,
+                passive_authorization_id=authorized.passive_authorization_id,
+                observed_at=timestamp,
+                result=result,
+            ))
+    return alerts
