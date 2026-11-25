@@ -89,3 +89,10 @@ Todos los casos permanecen pendientes de aceptación conjunta. La evidencia sint
 - `node prototipo/tests/contrato-api.js` y `node prototipo/tests/funcional-basico.js`: aprobadas; las respuestas de interfaz se simulan.
 - Alertas en interfaz: pendientes de integración del PR #8 en main. Historial persistente e informes requieren evidencia de aceptación específica en versión integrada.
 - Daniel debe validar API y resultados; Enyelbert debe validar motor y laboratorio. Ninguna fila queda aprobada por ejecutar únicamente pruebas sintéticas.
+
+## Evidencia integrada ejecutada
+
+- `python prototipo/tests/aceptacion_integrada.py`: aprobado con navegador Chromium, proxy y backend local real con base temporal y datos sintéticos. Se comprobó inventario vacío y con observaciones, autorización por dos radios, evaluación, historial tras recargar y descarga de dos informes con referencias y nombres distintos. No acredita detección ni captura física.
+- El error de conexión se cubrió en `node prototipo/tests/interfaz-local.js` con API simulada; falta validación de aceptación por los responsables.
+- Alertas: verificadas en la rama del PR #8 con backend temporal, pero pendientes de incorporación y repetición en la versión integrada desde main.
+- Pendiente la revisión de Daniel para API y resultados y de Enyelbert para motor y laboratorio.
