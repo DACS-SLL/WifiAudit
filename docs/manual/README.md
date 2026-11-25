@@ -1,9 +1,9 @@
 # Manual de usuario — WiFiAudit
 
-**Estado:** borrador AM4 · 20/11/2026
+**Estado:** borrador AM7 para versión candidata del 01/12/2026; pendiente de revisión independiente por Enyelbert.
 
 **Responsable:** Álvaro Machaca
-**Alcance:** interfaz local conectada a la API 0.3 para inventario, autorización de evaluación e historial de auditorías.
+**Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación e historial de auditorías.
 
 ## 1. Antes de empezar
 
@@ -99,3 +99,7 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 - `/jobs`, captura y cancelación no están disponibles en la interfaz local; los alcances controlados no ejecutan operaciones.
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
+
+## 10. Validación de la versión candidata
+
+Antes de publicar el manual final, verificar todas las pantallas contra la versión integrada y solicitar que Enyelbert siga la instalación sin ayuda. Registrar sus observaciones y corregirlas. La vista de alertas EP5 está pendiente de integrar desde el PR #8; la captura física, los trabajos `/jobs`, la cancelación y resultados DC5 no están disponibles en la interfaz.
