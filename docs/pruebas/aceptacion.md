@@ -2,7 +2,7 @@
 
 **Tarea:** AM1 · Diseñar flujo y aceptación  
 **Responsable de coordinación:** Álvaro Machaca  
-**Estado:** Plantilla inicial. Se completa con resultados reales durante AM6.
+**Estado:** preparación AM6; resultados sujetos a revisión. Entrega prevista: 27/11/2026. Daniel valida API y resultados; Enyelbert valida motor y laboratorio.
 
 ## Cómo usar esta matriz
 
@@ -59,3 +59,33 @@ Copiar este bloque debajo del RF que se pruebe durante AM6:
 - Estado: Aprobado / Fallido / Pendiente
 - Incidencia relacionada:
 ```
+
+## Pasos y registro de evidencia AM6
+
+Todos los casos permanecen pendientes de aceptación conjunta. La evidencia sintética no acredita captura física, prueba de credenciales ni detección de campo. Para cada caso completar fecha, versión, resultado observado, enlace saneado y revisor.
+
+| RF | Pasos | Resultado esperado | Evidencia / resultado observado | Estado |
+|---|---|---|---|---|
+| RF01 | Abrir inventario con una observación sintética; contrastar con GET /networks y repetir con lista vacía. | La observación aparece y la lista vacía se identifica; la detección física queda pendiente. | Pendiente de adjuntar y revisar | Pendiente |
+| RF02 | Consultar radios con protocolo conocido y desconocido. | La interfaz refleja el protocolo recibido sin inferir datos ausentes. | Pendiente de adjuntar y revisar | Pendiente |
+| RF03 | Comparar ID, canal, señal y cifrado en inventario con GET /networks. | Valores y unidades coinciden; los ausentes se indican. | Pendiente de adjuntar y revisar | Pendiente |
+| RF04 | Autorizar el radio, ejecutar evaluación y comparar detalle con la auditoría del backend. | Clasificación, explicación y limitaciones coinciden con la respuesta. | Pendiente de adjuntar y revisar | Pendiente |
+| RF05 | En laboratorio autorizado verificar disponibilidad de captura y su evidencia. | La captura solo se acepta con ejecución y validación física reales. | Pendiente de adjuntar y revisar | Pendiente |
+| RF06 | Verificar contrato y ejecución de prueba de credenciales autorizada. | Solo se acepta con integración, permiso y evidencia real. | Pendiente de adjuntar y revisar | Pendiente |
+| RF07 | Consultar diccionarios con el contrato y verificar disponibilidad en interfaz. | Metadatos y permisos coinciden; interfaz pendiente si no existe. | Pendiente de adjuntar y revisar | Pendiente |
+| RF08 | Consultar resultado de recuperación de una prueba controlada integrada. | Tiempo y resultado proceden del backend; no se inventa resultado. | Pendiente de adjuntar y revisar | Pendiente |
+| RF09 | Consultar alertas review y suspicious, vacío y error; contrastar GET /alerts. | Muestra indicios y límites sin confirmar suplantación; detección de campo pendiente. | Pendiente de adjuntar y revisar | Pendiente |
+| RF10 | Abrir inventario con datos, lista vacía y backend desconectado. | Distingue las tres situaciones sin datos antiguos. | Pendiente de adjuntar y revisar | Pendiente |
+| RF11 | Abrir resultado de una evaluación y contrastar recomendaciones y límites. | Muestra recomendaciones y limitaciones del backend. | Pendiente de adjuntar y revisar | Pendiente |
+| RF12 | Completar evaluación, recargar y abrir historial. | La auditoría persistida se recupera del backend. | Pendiente de adjuntar y revisar | Pendiente |
+| RF13 | Descargar informes de dos auditorías distintas y comparar contenido. | Cada archivo corresponde a la auditoría seleccionada. | Pendiente de adjuntar y revisar | Pendiente |
+| RF14 | Registrar autorización por radio y probar falta o revocación del permiso. | El backend rechaza permisos ausentes o inválidos. | Pendiente de adjuntar y revisar | Pendiente |
+| RF15 | Abrir autorización y revisar avisos antes de evaluar. | Se muestra el uso exclusivo autorizado y sus límites. | Pendiente de adjuntar y revisar | Pendiente |
+
+## Ejecuciones disponibles en la rama base
+
+- `python -m pytest -q`: 88 pruebas aprobadas con datos sintéticos y bases temporales.
+- `node prototipo/tests/interfaz-local.js`: inventario, autorización, evaluación y errores con respuestas simuladas.
+- `node prototipo/tests/contrato-api.js` y `node prototipo/tests/funcional-basico.js`: aprobadas; las respuestas de interfaz se simulan.
+- Alertas en interfaz: pendientes de integración del PR #8 en main. Historial persistente e informes requieren evidencia de aceptación específica en versión integrada.
+- Daniel debe validar API y resultados; Enyelbert debe validar motor y laboratorio. Ninguna fila queda aprobada por ejecutar únicamente pruebas sintéticas.
