@@ -96,3 +96,26 @@ Todos los casos permanecen pendientes de aceptación conjunta. La evidencia sint
 - El error de conexión se cubrió en `node prototipo/tests/interfaz-local.js` con API simulada; falta validación de aceptación por los responsables.
 - Alertas: verificadas en la rama del PR #8 con backend temporal, pero pendientes de incorporación y repetición en la versión integrada desde main.
 - Pendiente la revisión de Daniel para API y resultados y de Enyelbert para motor y laboratorio.
+
+
+## Registro de resultados parciales — 26/11/2026
+
+Versión probada: `d8743f9` (rama AM6, base `133a247`). Los resultados siguientes son pruebas sintéticas; la revisión de Daniel y Enyelbert permanece pendiente y no constituyen aceptación de los requisitos. La prueba integrada se ejecutó localmente, no en CI.
+
+| RF | Resultado observado | Evidencia | Revisión |
+|---|---|---|---|
+| RF01 | Inventario vacío y dos observaciones sintéticas visibles; detección de campo no comprobada. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF02 | WPA2 visible en prueba de interfaz simulada; caso desconocido pendiente de aceptación integrada. | [Interfaz local](../../prototipo/tests/interfaz-local.js) | Pendiente |
+| RF03 | Señal 74 % visible; contraste completo de todos los campos pendiente. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF04 | Dos evaluaciones ejecutadas en backend temporal; contraste detallado pendiente. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF05 | Sin prueba de captura física. | Pendiente | Pendiente |
+| RF06 | Sin prueba de credenciales real. | Pendiente | Pendiente |
+| RF07 | Sin prueba de gestión de diccionarios en interfaz. | Pendiente | Pendiente |
+| RF08 | Sin resultado integrado de recuperación DC5. | Pendiente | Pendiente |
+| RF09 | Sin validación de campo; repetir interfaz cuando PR #8 esté integrado. | Pendiente en esta versión | Pendiente |
+| RF10 | Inventario vacío y poblado en backend temporal; desconexión cubierta mediante API simulada. | [Integrada](../../prototipo/tests/aceptacion_integrada.py), [error simulado](../../prototipo/tests/interfaz-local.js) | Pendiente |
+| RF11 | Recomendaciones y límites comprobados con respuestas simuladas; contraste con backend pendiente. | [Interfaz local](../../prototipo/tests/interfaz-local.js) | Pendiente |
+| RF12 | Dos auditorías visibles tras recargar desde el backend temporal. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF13 | Dos archivos con referencias y nombres distintos correspondientes a sus auditorías. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF14 | Autorizaciones separadas para dos radios; rechazo de permiso ausente o revocado pendiente en recorrido integrado. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
+| RF15 | Aviso visible en código de autorización; sin comprobación visual de aceptación registrada. | Pendiente | Pendiente |
