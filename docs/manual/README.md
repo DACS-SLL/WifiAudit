@@ -34,6 +34,10 @@ Abre **Inventario** para consultar la última observación de cada `assetId`. La
 
 La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte entre ambas medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles; no se agregan datos simulados en el modo local.
 
+**Ejemplo:** Inventario local con datos sintéticos.
+
+![Inventario local con datos sintéticos.](capturas/inventario-api-local.jpg)
+
 ## 4. Autorización por radio
 
 1. Selecciona un radio desde el inventario.
@@ -44,11 +48,19 @@ La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte 
 
 El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios.
 
+**Ejemplo:** Autorización local con datos sintéticos.
+
+![Autorización local con datos sintéticos.](capturas/autorizacion-api-local.jpg)
+
 ## 5. Evaluación de seguridad
 
 En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado `completed` indica que la evaluación terminó; no significa que la red sea segura.
 
 Esta versión solo evalúa metadatos de configuración. La interfaz local no ofrece `/jobs`, captura inalámbrica, pruebas activas ni cancelación. Los permisos de alcance controlado no ejecutan esas operaciones.
+
+**Ejemplo:** Evaluación local con datos sintéticos.
+
+![Evaluación local con datos sintéticos.](capturas/evaluacion-api-local.jpg)
 
 ## 6. Historial y detalle de auditorías
 
@@ -60,23 +72,13 @@ Para descargar un informe, identifica la auditoría que deseas consultar y pulsa
 
 El alias es seudónimo, no anonimización irreversible: si el identificador original es predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
 
-La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas siguientes muestran **API SIMULADA** con ejemplos; no son evidencia de una auditoría real. En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla.
-
-![Inventario en escritorio, con datos simulados](capturas/inventario-escritorio.jpg)
-![Autorización en escritorio, con datos simulados](capturas/autorizacion-escritorio.jpg)
-![Evaluación en escritorio, con datos simulados](capturas/evaluacion-escritorio.jpg)
-![Historial en escritorio, con datos simulados](capturas/historial-escritorio.jpg)
-![Inventario en tablet, con datos simulados](capturas/inventario-tablet.jpg)
-![Inventario en móvil, con datos simulados](capturas/inventario-movil.jpg)
-
-Las siguientes capturas muestran **API LOCAL** conectada al backend con una base temporal y datos sintéticos:
-
-![Inventario consultado al backend local](capturas/inventario-api-local.jpg)
-![Autorización en modo local](capturas/autorizacion-api-local.jpg)
-![Evaluación guardada por el backend local](capturas/evaluacion-api-local.jpg)
-![Historial consultado al backend local](capturas/historial-api-local.jpg)
+En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla. Las capturas de este manual usan datos sintéticos y una base temporal; no son evidencia de campo.
 
 Para reproducir estas pantallas de prueba, ejecuta `python -m scripts.demo_visual` desde la raíz y abre `http://127.0.0.1:8765`. La demostración usa una base temporal y termina con Ctrl+C.
+
+**Ejemplo:** Historial local con datos sintéticos.
+
+![Historial local con datos sintéticos.](capturas/historial-api-local.jpg)
 
 ## 7. Diccionarios y alcances disponibles en la API 0.3
 
@@ -103,3 +105,5 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 ## 10. Validación de la versión candidata
 
 Antes de publicar el manual final, verificar todas las pantallas contra la versión integrada y solicitar que Enyelbert siga la instalación sin ayuda. Registrar sus observaciones y corregirlas. La vista de alertas EP5 está pendiente de integrar desde el PR #8; la captura física, los trabajos `/jobs`, la cancelación y resultados DC5 no están disponibles en la interfaz.
+
+Para regenerar el PDF de revisión desde esta fuente editable, instala los paquetes `markdown` y `playwright`, instala Chromium de Playwright y ejecuta `python scripts/generar_manual_am7.py`. El PDF sigue siendo borrador hasta la revisión independiente y la incorporación de la versión integrada.
