@@ -1,7 +1,7 @@
 (() => {
   const api = window.WifiAuditApi;
-  const state = { module: "inventario", inventory: [], audits: [], permissions: new Map(), selected: null, error: "", loading: true };
-  const names = { dashboard: "Dashboard", inventario: "Inventario", autorizacion: "Autorización", evaluacion: "Evaluación de seguridad", resultados: "Resultados", auditorias: "Historial de auditorías" };
+  const state = { module: "inventario", inventory: [], audits: [], permissions: new Map(), selected: null, error: "", loading: true, alerts: [], alertLoading: false, alertError: "", alertFilter: "", alertRequest: 0 };
+  const names = { dashboard: "Dashboard", inventario: "Inventario", autorizacion: "Autorización", evaluacion: "Evaluación de seguridad", resultados: "Resultados", alertas: "Alertas", auditorias: "Historial de auditorías" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const current = () => state.inventory.find(item => item.assetId === state.selected);
   const date = value => value ? new Date(value).toLocaleString("es-PE") : "No disponible";
@@ -52,6 +52,17 @@
   function historial() {
     return `<h2>Historial de auditorías</h2><p class="lead">Resultados persistidos por el backend.</p><button class="button" data-live="refresh">Actualizar</button>${state.audits.length ? state.audits.map(result).join("") : `<div class="blank"><h3>Sin auditorías</h3><p>La API devolvió una lista vacía.</p></div>`}`;
   }
+  function alertas() {
+    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : state.alerts.map(a => `<article class="card"><div class="meta"><span class="pill">${a.level === "review" ? "Revisión" : "Sospechosa"} · ${esc(a.level)}</span> <strong>Puntaje: ${esc(a.score)} / 100</strong></div><h3>Radio ${esc(a.radioRef)}</h3><p>assetId: ${esc(a.assetId)} · Fecha observada: ${esc(date(a.observedAt))}</p><h4>Indicadores</h4><ul>${a.indicators.map(x => `<li>${esc(x)}</li>`).join("")}</ul><h4>Explicación</h4><p>${esc(a.explanation)}</p><h4>Limitaciones</h4><ul>${a.limitations.map(x => `<li>${esc(x)}</li>`).join("")}</ul></article>`).join("");
+    return `<h2>Alertas de seguridad</h2><p class="lead">Indicios para revisión humana: no confirman una suplantación. La captura física está pendiente de validación.</p><form id="live-alert-filter" class="card"><label for="alert-asset">Filtrar por assetId</label><input id="alert-asset" name="assetId" maxlength="80" value="${esc(state.alertFilter)}" placeholder="Identificador del radio"><button class="button">Consultar alertas</button></form>${content}`;
+  }
+  async function refreshAlerts() {
+    const request = ++state.alertRequest;
+    state.alertLoading = true; state.alertError = ""; state.alerts = []; render();
+    try { const alerts = await api.listAlerts(state.alertFilter); if (request === state.alertRequest) state.alerts = alerts; }
+    catch (error) { if (request === state.alertRequest) state.alertError = error.message; }
+    finally { if (request === state.alertRequest) { state.alertLoading = false; render(); } }
+  }
   function render() {
     const view = document.getElementById("view");
     const title = names[state.module] || state.module;
@@ -59,8 +70,8 @@
     document.getElementById("crumb").textContent = `WIFIAUDIT / ${title.toUpperCase()}`;
     document.getElementById("integration-badge").textContent = state.error ? "API SIN CONEXIÓN" : "API LOCAL";
     document.querySelectorAll("[data-module]").forEach(button => button.classList.toggle("active", button.dataset.module === state.module));
-    const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, auditorias: historial };
-    view.innerHTML = state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
+    const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial };
+    view.innerHTML = state.module === "alertas" ? alertas() : state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
   }
   async function refresh() {
     state.loading = true; state.error = ""; render();
@@ -78,9 +89,10 @@
     const button = event.target.closest("[data-module],[data-live]");
     if (!button) return;
     event.preventDefault();
-    if (button.dataset.module || button.dataset.live === "navigate") state.module = button.dataset.module || button.dataset.target;
+    if (button.dataset.module || button.dataset.live === "navigate") { state.module = button.dataset.module || button.dataset.target; if (state.module === "alertas") return refreshAlerts(); }
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
+    else if (button.dataset.live === "refresh-alerts") return refreshAlerts();
     else if (button.dataset.live === "download-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) await downloadReport(audit); return; }
     else if (button.dataset.live === "evaluate") {
       const assetId = state.selected;
@@ -98,6 +110,7 @@
     render();
   }
   async function handleSubmit(event) {
+    if (event.target.id === "live-alert-filter") { event.preventDefault(); state.alertFilter = document.getElementById("alert-asset").value.trim(); return refreshAlerts(); }
     if (event.target.id !== "live-authorization") return;
     event.preventDefault();
     const actorName = document.getElementById("live-actor").value.trim();
