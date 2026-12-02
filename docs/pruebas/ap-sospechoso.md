@@ -77,3 +77,15 @@ Ejecutar:
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q tests\test_suspicious_ap.py
 ```
+
+## Comprobación visual EP5 — 26/11/2026
+
+Tras el ajuste del filtro se regeneraron y revisaron las capturas de escritorio (1440 × 1000) y móvil (390 × 844), con datos y respuestas sintéticas. La etiqueta, el campo y el botón son legibles; el campo y el botón se organizan en una fila en escritorio y se apilan en móvil, sin desbordamiento horizontal. Las imágenes se encuentran en el manual.
+
+Ejecuciones locales, no incluidas en el CI actual:
+
+- `python prototipo/tests/alertas_browser.py`: aprobada; niveles, filtro, carga, lista vacía y error simulado en escritorio y móvil.
+- `python prototipo/tests/alertas_integracion.py`: aprobada; navegador, proxy y backend temporal con niveles y filtro usando datos sintéticos.
+- `node prototipo/tests/alertas-api.js`: aprobada; filtro y error de API.
+
+Estas pruebas no acreditan captura física ni detección de campo.

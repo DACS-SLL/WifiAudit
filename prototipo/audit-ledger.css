@@ -23,3 +23,9 @@
  .split,.grid.two{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:560px){.shell:not(.panel-hidden) main{padding-left:18px}.shell:not(.panel-hidden) .panel-toggle{position:fixed;left:min(260px,82vw);top:12px;background:#fff;box-shadow:0 2px 12px #18233a33}.grid.three{grid-template-columns:1fr}.pagination{flex-wrap:wrap}.page-nav{max-width:100%;flex-wrap:wrap}}
+/* Filtro de alertas: etiqueta, campo y acción legibles en escritorio y móvil. */
+#live-alert-filter{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 14px;align-items:end;margin:20px 0}
+#live-alert-filter label{grid-column:1 / -1;font-weight:700}
+#live-alert-filter input{min-width:0;width:100%;min-height:44px}
+#live-alert-filter button{min-height:44px}
+@media(max-width:560px){#live-alert-filter{grid-template-columns:minmax(0,1fr)}#live-alert-filter label{grid-column:auto}#live-alert-filter button{width:100%}}

@@ -87,14 +87,14 @@ Todos los casos permanecen pendientes de aceptación conjunta. La evidencia sint
 - `python -m pytest -q`: 88 pruebas aprobadas con datos sintéticos y bases temporales.
 - `node prototipo/tests/interfaz-local.js`: inventario, autorización, evaluación y errores con respuestas simuladas.
 - `node prototipo/tests/contrato-api.js` y `node prototipo/tests/funcional-basico.js`: aprobadas; las respuestas de interfaz se simulan.
-- Alertas en interfaz: pendientes de integración del PR #8 en main. Historial persistente e informes requieren evidencia de aceptación específica en versión integrada.
+- El PR #8 se integró en main en `5cffb05`. Consulta el ensayo del 02/12 para la evidencia posterior.
 - Daniel debe validar API y resultados; Enyelbert debe validar motor y laboratorio. Ninguna fila queda aprobada por ejecutar únicamente pruebas sintéticas.
 
 ## Evidencia integrada ejecutada
 
 - `python prototipo/tests/aceptacion_integrada.py`: aprobado con navegador Chromium, proxy y backend local real con base temporal y datos sintéticos. Se comprobó inventario vacío y con observaciones, autorización por dos radios, evaluación, historial tras recargar y descarga de dos informes con referencias y nombres distintos. No acredita detección ni captura física.
 - El error de conexión se cubrió en `node prototipo/tests/interfaz-local.js` con API simulada; falta validación de aceptación por los responsables.
-- Alertas: verificadas en la rama del PR #8 con backend temporal, pero pendientes de incorporación y repetición en la versión integrada desde main.
+- Alertas: verificación inicial en el PR #8, repetida en la build del avance el 02/12.
 - Pendiente la revisión de Daniel para API y resultados y de Enyelbert para motor y laboratorio.
 
 
@@ -112,10 +112,28 @@ Versión probada: `d8743f9` (rama AM6, base `133a247`). Los resultados siguiente
 | RF06 | Sin prueba de credenciales real. | Pendiente | Pendiente |
 | RF07 | Sin prueba de gestión de diccionarios en interfaz. | Pendiente | Pendiente |
 | RF08 | Sin resultado integrado de recuperación DC5. | Pendiente | Pendiente |
-| RF09 | Sin validación de campo; repetir interfaz cuando PR #8 esté integrado. | Pendiente en esta versión | Pendiente |
+| RF09 | Sin validación de campo; consulta el ensayo posterior del 02/12 para la interfaz integrada. | Pendiente en esta versión | Pendiente |
 | RF10 | Inventario vacío y poblado en backend temporal; desconexión cubierta mediante API simulada. | [Integrada](../../prototipo/tests/aceptacion_integrada.py), [error simulado](../../prototipo/tests/interfaz-local.js) | Pendiente |
 | RF11 | Recomendaciones y límites comprobados con respuestas simuladas; contraste con backend pendiente. | [Interfaz local](../../prototipo/tests/interfaz-local.js) | Pendiente |
 | RF12 | Dos auditorías visibles tras recargar desde el backend temporal. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
 | RF13 | Dos archivos con referencias y nombres distintos correspondientes a sus auditorías. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
 | RF14 | Autorizaciones separadas para dos radios; rechazo de permiso ausente o revocado pendiente en recorrido integrado. | [Recorrido integrado](../../prototipo/tests/aceptacion_integrada.py) | Pendiente |
 | RF15 | Aviso visible en código de autorización; sin comprobación visual de aceptación registrada. | Pendiente | Pendiente |
+## Coordinación de aceptación — entrega 27/11/2026
+
+La matriz anterior cubre los 15 requisitos. Para el 27/11 deben asociarse a cada fila versión candidata, evidencia saneada, resultado observado, fecha y revisión de sus responsables indicados. Registrar como **pendiente** cualquier requisito sin evidencia de integración o validación; las pruebas sintéticas no acreditan captura física ni resultados DC5. RF09 dispone de pruebas del contrato y de interfaz con datos sintéticos; la validación integral queda pendiente de revisión. La coordinación y aprobación por los responsables quedan pendientes de confirmación.
+
+## Ensayo de Álvaro — 02/12/2026
+
+Build `fdf77f0` de `feat/danielBuildAvance`, basada en `main` `5cffb05`. Evidencia local del ensayo en Chromium (1440 × 900 y 390 × 844), con proxy y backend temporal. `python -m scripts.demo_avance --check` pasó. Los casos siguen pendientes de la revisión correspondiente.
+
+| RF | Observado en el ensayo | Estado |
+|---|---|---|
+| RF01–RF03 | Dos radios sintéticos. Estándar, protocolo, cifrado, canal y señal visibles en ambos tamaños. La detección en campo y el protocolo desconocido no se comprobaron en este ensayo. | Evidencia parcial |
+| RF04, RF11 | Se pudo autorizar y evaluar un radio. El resultado se registró en el backend y se mostró el bloque de recomendaciones. | Pendiente de revisión |
+| RF05, RF06, RF08 | Captura física, credenciales y resultado DC5 pendientes. | Pendiente |
+| RF07 | Gestión de diccionarios pendiente en la interfaz. | Pendiente |
+| RF09 | Ambos niveles visibles. El filtro por `assetId` dejó únicamente la alerta solicitada en ambos tamaños. Evidencia sintética; falta validación en campo. | Avance sintético |
+| RF10 | Inventario con datos visible en ambos tamaños. El inventario vacío y el error tienen evidencia previa en las pruebas citadas arriba. | Evidencia parcial |
+| RF12, RF13 | Historial visible tras recargar. Dos informes por tamaño con nombres distintos y referencias SHA-256 correspondientes a la auditoría seleccionada. | Pendiente de revisión |
+| RF14, RF15 | Se registró el permiso y se observó el aviso de uso exclusivo autorizado. El chequeo HTTP confirmó el rechazo 401 sin token. | Pendiente de revisión |

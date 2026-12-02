@@ -212,3 +212,28 @@ def test_database_version_and_token(tmp_path):
         create_app(path, TOKEN)
     with pytest.raises(RuntimeError, match="WIFIAUDIT_API_TOKEN"):
         create_app(tmp_path / "missing.db", "short")
+
+
+def test_ep5_alert_levels_and_asset_filter(service):
+    client, _, time = service
+    assert client.get('/api/v1/alerts').json()['items'] == []
+    for index, level in enumerate(('review', 'suspicious'), start=1):
+        asset = f'lab-radio-0{index}'
+        assert observation(client, asset=asset).status_code == 201
+        permission = permit(client, asset=asset, scope='passiveDiscovery')
+        response = client.post('/api/v1/alerts', json={
+            'assetId': asset, 'passiveAuthorizationId': permission,
+            'observedAt': time[0].isoformat(), 'level': level,
+            'score': 40 if level == 'review' else 75,
+            'radioRef': f'radio-{index:012x}',
+            'indicators': ['unknownRadioForAuthorizedSsid'], 'explanation': 'Indicio para revisión humana.',
+            'limitations': ['No confirma suplantación.'],
+        })
+        assert response.status_code == 201, response.text
+    result = client.get('/api/v1/alerts').json()['items']
+    assert {item['level'] for item in result} == {'review', 'suspicious'}
+    filtered = client.get('/api/v1/alerts', params={'assetId': 'lab-radio-01'}).json()['items']
+    assert len(filtered) == 1 and filtered[0]['level'] == 'review'
+    assert observation(client, asset='lab-radio-03').status_code == 201
+    assert client.get('/api/v1/alerts', params={'assetId': 'lab-radio-03'}).json()['items'] == []
+    assert client.get('/api/v1/alerts', params={'assetId': 'lab-radio-99'}).status_code == 404
