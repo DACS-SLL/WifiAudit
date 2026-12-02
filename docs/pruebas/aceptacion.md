@@ -59,3 +59,7 @@ Copiar este bloque debajo del RF que se pruebe durante AM6:
 - Estado: Aprobado / Fallido / Pendiente
 - Incidencia relacionada:
 ```
+
+## Coordinación de aceptación — entrega 27/11/2026
+
+La matriz anterior cubre los 15 requisitos. Para el 27/11 deben asociarse a cada fila versión candidata, evidencia saneada, resultado observado, fecha y revisión de sus responsables indicados. Registrar como **pendiente** cualquier requisito sin evidencia de integración o validación; las pruebas sintéticas no acreditan captura física ni resultados DC5. RF09 dispone de pruebas del contrato y de interfaz con datos sintéticos; la validación integral queda pendiente de revisión. La coordinación y aprobación por los responsables quedan pendientes de confirmación.

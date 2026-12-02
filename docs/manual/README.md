@@ -1,9 +1,9 @@
 # Manual de usuario — WiFiAudit
 
-**Estado:** borrador AM7 para versión candidata del 01/12/2026; pendiente de revisión independiente por Enyelbert.
+**Estado:** borrador AM7 actualizado con el ensayo del 02/12/2026; pendiente de revisión independiente por Enyelbert.
 
 **Responsable:** Álvaro Machaca
-**Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación e historial de auditorías.
+**Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación, historial de auditorías y alertas EP5.
 
 ## 1. Antes de empezar
 
@@ -24,7 +24,7 @@ En otra terminal, configura el mismo token de forma privada en la variable `WIFI
 
 La etiqueta superior comunica el origen de la información:
 
-- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.3.
+- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.3.1.
 - **API SIMULADA:** datos de demostración del prototipo. No son resultados reales.
 - **API SIN CONEXIÓN:** el backend no respondió; la pantalla elimina los datos anteriores para no presentarlos como actuales.
 
@@ -102,8 +102,22 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
 
-## 10. Validación de la versión candidata
+## 10. Alertas EP5 en API local
 
-Antes de publicar el manual final, verificar todas las pantallas contra la versión integrada y solicitar que Enyelbert siga la instalación sin ayuda. Registrar sus observaciones y corregirlas. La vista de alertas EP5 está pendiente de integrar desde el PR #8; la captura física, los trabajos `/jobs`, la cancelación y resultados DC5 no están disponibles en la interfaz.
+En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`. Introduce un `assetId` y pulsa **Consultar alertas** para solicitar el filtro al backend; déjalo vacío para consultar todos los radios. Las alertas muestran referencia pública `radioRef`, fecha observada, nivel, puntaje, indicadores, explicación y limitaciones. `review` y `suspicious` son indicios para revisión humana: no confirman suplantación. La pantalla distingue carga, lista vacía y error; ante error permite reintentar. El navegador no recibe el token del backend.
 
-Para regenerar el PDF de revisión desde esta fuente editable, instala los paquetes `markdown` y `playwright`, instala Chromium de Playwright y ejecuta `python scripts/generar_manual_am7.py`. El PDF sigue siendo borrador hasta la revisión independiente y la incorporación de la versión integrada.
+La captura física sigue pendiente de validación, y los resultados DC5 siguen pendientes de integración y pruebas reales. Las imágenes siguientes usan respuestas de API simuladas y saneadas para verificar la interfaz; no acreditan captura física.
+
+![Alertas EP5 en escritorio con datos sintéticos](imagenes/ep5-api-sintetica-escritorio.png)
+
+![Alertas EP5 en móvil con datos sintéticos](imagenes/ep5-api-sintetica-movil.png)
+
+Las comprobaciones `python prototipo/tests/alertas_browser.py` y `node prototipo/tests/alertas-api.js` verifican la vista y el cliente con respuestas simuladas; `python -m pytest -q` comprueba el backend con una base temporal y datos sintéticos.
+
+La prueba `python prototipo/tests/alertas_integracion.py` usa backend y proxy locales temporales con datos sintéticos y comprueba los dos niveles y el filtro desde el navegador.
+
+## 11. Ensayo del avance y revisión del manual
+
+En la rama `feat/danielBuildAvance`, ejecuta `python -m scripts.demo_avance --check` y luego `python -m scripts.demo_avance`. La base de esta demostración dura hasta cerrar el proceso. En el ensayo de la revisión `fdf77f0` del 02/12/2026, el recorrido pasó en Chromium a 1440 × 900 y 390 × 844: inventario, autorización, evaluación, historial tras recarga, dos informes distintos y filtro EP5. Queda pendiente que Enyelbert pruebe el manual sin ayuda y registre sus observaciones.
+
+Para regenerar el PDF, instala `markdown` y `playwright`, instala Chromium con `python -m playwright install chromium` y ejecuta `python scripts/generar_manual_am7.py`.

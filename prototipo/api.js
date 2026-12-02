@@ -42,7 +42,21 @@
     throw apiError("result_limit", "La lista supera el límite de lectura; revisa la paginación.");
   }
 
+  async function listAlerts(assetId = "") {
+    if (!local) throw apiError("demo_only", "Las alertas reales requieren la API local.");
+    const items = [];
+    for (let offset = 0; offset < 10000; offset += 100) {
+      const query = `limit=100&offset=${offset}${assetId ? `&assetId=${encodeURIComponent(assetId)}` : ""}`;
+      const payload = await request(`/alerts?${query}`);
+      if (!Array.isArray(payload?.items) || payload.items.some(a => !a || typeof a.assetId !== "string" || typeof a.radioRef !== "string" || !["review", "suspicious"].includes(a.level) || !Number.isFinite(a.score) || typeof a.observedAt !== "string" || typeof a.explanation !== "string" || !Array.isArray(a.indicators) || !a.indicators.every(x => typeof x === "string") || !Array.isArray(a.limitations) || !a.limitations.every(x => typeof x === "string"))) throw apiError("invalid_response", "La API devolvió alertas con formato no válido.");
+      items.push(...payload.items);
+      if (payload.items.length < 100) return items;
+    }
+    throw apiError("result_limit", "La lista de alertas supera el límite de lectura.");
+  }
+
   window.WifiAuditApi = {
+    listAlerts,
     mode: local ? "local" : "simulada",
     async listInventory() {
       if (!local) return { items: structuredClone(window.WifiAuditData.networks), simulated: true };
