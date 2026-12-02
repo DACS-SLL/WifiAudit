@@ -28,6 +28,15 @@ def test_preflight_rejects_wrong_channel_before_dumpcap():
     assert run.call_count == 1
 
 
+def test_preflight_reports_missing_channel_separately():
+    with patch("scripts.lab_capture_ep4.shutil.which", return_value="/usr/bin/tool"), \
+            patch("scripts.lab_capture_ep4.subprocess.run",
+                  return_value=_result([], "type monitor\n")) as run:
+        with pytest.raises(LabError, match="no informa un canal"):
+            radio_info("mon0", 6)
+    assert run.call_count == 1
+
+
 def test_preflight_rejects_ethernet_link_type():
     responses = [_result([], "type monitor\nchannel 6"), _result([], "EN10MB (Ethernet)")]
     with patch("scripts.lab_capture_ep4.shutil.which", return_value="/usr/bin/tool"), \

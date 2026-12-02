@@ -280,8 +280,10 @@ class TsharkEapolAnalyzer:
 
     def __init__(self, executable: str = "tshark"):
         self.executable = shutil.which(executable)
+        self.diagnostics: dict[str, object] = {}
 
     def analyze(self, request: CaptureRequest, path: Path) -> CaptureArtifact:
+        self.diagnostics = {}
         if self.executable is None:
             raise CaptureProviderError("captureAnalyzerUnavailable")
         completed = subprocess.run(
@@ -298,6 +300,7 @@ class TsharkEapolAnalyzer:
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise CaptureProviderError("captureAnalyzerFailed") from error
         sequence: list[tuple[int, int]] = []
+        matching_frames = 0
         radio = request.radio_bssid.lower()
         client = request.client_mac.lower()
         for packet in packets if isinstance(packets, list) else []:
@@ -315,9 +318,26 @@ class TsharkEapolAnalyzer:
                     match = re.search(r"(?:0x[0-9a-fA-F]+|\d+)", value)
                     if match:
                         replay_counters.add(int(match.group(0), 0))
-            if (radio in addresses and client in addresses
-                    and len(packet_messages) == 1 and len(replay_counters) == 1):
-                sequence.append((next(iter(packet_messages)), next(iter(replay_counters))))
+            if radio in addresses and client in addresses:
+                matching_frames += 1
+                if len(packet_messages) == 1 and len(replay_counters) == 1:
+                    sequence.append((next(iter(packet_messages)), next(iter(replay_counters))))
+        messages = frozenset(message for message, _ in sequence)
+        if len(sequence) < 4:
+            integrity = "menosDeCuatroMensajesValidos"
+        elif not REQUIRED_EAPOL_MESSAGES.issubset(messages):
+            integrity = "faltanMensajesDelIntercambio"
+        elif complete_eapol_exchange(tuple(sequence)) is None:
+            integrity = "secuenciaNoCoherente"
+        else:
+            integrity = "intercambioCompleto"
+        self.diagnostics = {
+            "eapolFrames": len(packets) if isinstance(packets, list) else 0,
+            "matchingFrames": matching_frames,
+            "parsedFrames": len(sequence),
+            "messageNumbers": sorted(messages),
+            "integrity": integrity,
+        }
         return CaptureArtifact(
             path=path,
             packet_count=len(sequence),
@@ -325,7 +345,7 @@ class TsharkEapolAnalyzer:
             client_ref=request.client_ref,
             session_id=request.session_id,
             authentication_criterion=request.authentication_criterion,
-            authentication_messages=frozenset(message for message, _ in sequence),
+            authentication_messages=messages,
             authentication_sequence=tuple(sequence),
         )
 
@@ -339,6 +359,7 @@ class DumpcapEapolProvider:
         self.interface = interface
         self.executable = shutil.which(executable)
         self.analyzer = analyzer or TsharkEapolAnalyzer()
+        self.diagnostics: dict[str, object] = {}
 
     def compatibility(self) -> CompatibilityReport:
         if self.executable is None:
@@ -348,6 +369,7 @@ class DumpcapEapolProvider:
         return CompatibilityReport(True, "dumpcap+tshark", "verifiedFourWayHandshake")
 
     def capture(self, request: CaptureRequest, destination: Path, cancel: Event) -> CaptureArtifact:
+        self.diagnostics = {"stage": "starting"}
         report = self.compatibility()
         if not report.compatible:
             raise CaptureProviderError(report.reason_code or "equipmentIncompatible")
@@ -379,11 +401,20 @@ class DumpcapEapolProvider:
                 raise CaptureTimedOut("La captura superó el límite.")
             sleep(0.05)
         if process.returncode != 0:
+            self.diagnostics = {"stage": "dumpcapFailed"}
             raise CaptureProviderError("captureToolFailed")
         if not destination.exists():
+            self.diagnostics = {"stage": "captureMissing"}
             raise CaptureProviderError("captureArtifactMissing")
-        count_pcapng_packets(destination.read_bytes())
-        return self.analyzer.analyze(request, destination)
+        self.diagnostics = {"stage": "pcapngValidation"}
+        captured_packets = count_pcapng_packets(destination.read_bytes())
+        self.diagnostics = {"stage": "tsharkAnalysis", "capturedPackets": captured_packets}
+        artifact = self.analyzer.analyze(request, destination)
+        self.diagnostics = {
+            "stage": "analyzed", "capturedPackets": captured_packets,
+            **getattr(self.analyzer, "diagnostics", {}),
+        }
+        return artifact
 
 
 class PrivateEvidenceStore:

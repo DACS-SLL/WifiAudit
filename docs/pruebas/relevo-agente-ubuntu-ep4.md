@@ -14,7 +14,13 @@ la salida observada; no asumir que una captura ya ocurrió.
   `command -v tshark` devolvió `/usr/bin/tshark`. El Ubuntu live se creó sin
   persistencia; comprobar o reinstalar herramientas después de cada reinicio.
 - **No se ha acreditado una captura real todavía.** El canal exacto del WiFi de casa
-  tampoco está confirmado; el teléfono mostró banda 5 GHz, que no es un canal.
+  se confirmó como 36 en Ubuntu el 02/12/2026. El teléfono mostró banda 5 GHz,
+  pero no se pudo confirmar su BSSID ni su canal exacto.
+- El 02/12/2026 hubo tres intentos reales: todos terminaron en `failed`,
+  `emptyOrInvalidEvidence`, con `evidence: null`. Dos intentos localizaron el
+  rechazo en la validación del intercambio EAPOL; cambiar el ancho de 20 a 40 MHz
+  no lo resolvió. La suite automatizada reportó 94 pruebas aprobadas. **EP4 sigue
+  pendiente.** El parche temporal de Ubuntu Live no quedó confirmado en Git.
 - Daniel es propietario del router de Internet de casa y del teléfono que usará
   como cliente. No localizaron el router básico. No cambiar el canal, seguridad ni
   servicio del router de casa ni afectar a otros usuarios.
@@ -128,12 +134,23 @@ router ni desconectar a otros usuarios.
 | `completed` con `evidence.referenceId`, hash y paquetes | Registrar como prueba EP4 real de esta sesión, con commit y límite de retención temporal. Pedir solo salida saneada. |
 | `failed` con `authorizationInvalid` | Revisar el flujo local y el token; no declarar captura. |
 | `failed` con `captureFailed` o `captureToolFailed` | Comprobar permisos de `dumpcap`, interfaz y filtro EAPOL del proveedor. Comparar con captura manual privada antes de modificar código. |
-| `failed` con `emptyOrInvalidEvidence` | Hubo captura insuficiente o intercambio incompleto; comprobar canal, BSSID y MAC privados localmente. |
+| `failed` con `emptyOrInvalidEvidence` | Leer el nuevo diagnóstico local: distinguir paquetes capturados, EAPOL detectado, tramas vinculadas y secuencia. Comprobar canal, BSSID y MAC privados localmente. |
 | `timedOut` o `cancelled` | Registrar causa, sin referencia de éxito. |
 
 El proveedor existente usa el filtro `ether proto 0x888e`; si la prueba manual ve
 EAPOL pero el ejecutor falla, la compatibilidad de ese filtro con tramas 802.11 es
 una hipótesis que se debe verificar. No afirmar la causa sin evidencia.
+
+El ejecutor imprime después del resultado un **diagnóstico local saneado**:
+`capturedPackets` cuenta bloques de paquetes del PCAPNG temporal;
+`eapolFrames` cuenta los que tshark identifica como EAPOL;
+`matchingFrames` cuenta los que contienen ambas direcciones privadas buscadas;
+`parsedFrames` cuenta los que además tienen un único número de mensaje y contador
+de repetición; `messageNumbers` enumera solo números 1–4; `integrity` describe
+si la secuencia está completa. No imprimir ni compartir direcciones ni capturas.
+Si el estado `stage` queda antes de `analyzed`, un fallo técnico impidió completar
+alguna etapa y los contadores posteriores no están disponibles. Un `completed`
+del ejecutor sigue siendo el criterio de aceptación; el diagnóstico no lo sustituye.
 
 ### 6. Restauración y evidencia
 

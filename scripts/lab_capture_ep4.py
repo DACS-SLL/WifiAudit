@@ -62,7 +62,9 @@ def radio_info(interface: str, channel: int) -> None:
     if not re.search(r"(?m)^\s*type monitor\s*$", info.stdout):
         raise LabError("La interfaz todavía no está en modo monitor.")
     match = re.search(r"(?m)^\s*channel\s+(\d+)\b", info.stdout)
-    if match is None or int(match.group(1)) != channel:
+    if match is None:
+        raise LabError("La interfaz monitor no informa un canal activo.")
+    if int(match.group(1)) != channel:
         raise LabError("El canal de la interfaz no coincide con el del router.")
     try:
         links = subprocess.run(
@@ -186,6 +188,10 @@ def execute(interface: str, channel: int, duration: int) -> int:
                         capture.cancel(job)
                         result = capture.wait(job, 5)
                     print(json.dumps(result, ensure_ascii=False, indent=2))
+                    print("Diagnóstico local saneado (sin direcciones ni contenido de paquetes):")
+                    diagnostics = provider.diagnostics
+                    print(json.dumps(diagnostics if isinstance(diagnostics, dict) else {},
+                                     ensure_ascii=False, indent=2))
                     print("El archivo de captura y la base privados se eliminan al salir.")
                     return 0 if result["status"] == "completed" else 2
         finally:
