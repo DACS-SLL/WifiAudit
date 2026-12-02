@@ -30,6 +30,21 @@ pantalla contiene únicamente el estado y la referencia saneada.
 4. Ejecutar `sudo dumpcap -D` e identificar la interfaz WiFi. Las imágenes previas
    mostraron `phy0` y `wlp2s0`; confirmar de nuevo tras cada arranque.
 
+### Escenario alternativo: router y teléfono de Daniel
+
+También se puede ejecutar la misma prueba con un router básico y un teléfono propios
+de Daniel. Es preferible un laboratorio separado para no alterar el WiFi familiar.
+El router no necesita Internet/WAN: debe emitir un SSID de prueba con WPA2-Personal
+o WPA3-Personal y un canal conocido. Si ofrece 2,4 GHz, elegir un canal fijo permitido
+como 1, 6 u 11 simplifica la comprobación; anotar el canal realmente configurado y
+su BSSID en privado. Si el teléfono avisa que la red no tiene Internet, mantener la
+conexión WiFi durante la prueba. Preparar `git clone`, paquetes y dependencias antes
+de desconectar el WiFi de Ubuntu. En el ejecutor, escribir `Daniel Casas` como
+persona que autoriza y un alias como `router-lab-daniel-01` como `assetId`.
+
+El router de casa también sirve si Daniel es propietario y limita la prueba a su
+teléfono; conviene no cambiar su canal ni desconectar otros equipos durante la sesión.
+
 ## Interfaz monitor y canal
 
 Estos comandos solo se usan después de confirmar el canal real del router. `6` es un
