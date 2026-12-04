@@ -72,6 +72,13 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   for (const label of ["Referencia de auditoría", "Alias del radio", "Alcance:", "Inicio:", "Fin:", "Duración:", "Regla:", "Versión de reglas:", "Hallazgos:", "metadatos de configuración; sin captura"]) assert(downloaded.includes(label), `Falta ${label}`);
   assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
   assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
+  await click("print-report", { id: "audit-02" });
+  let printedHtml = element("modal-root").innerHTML;
+  assert(printedHtml.includes("Informe ejecutivo") && printedHtml.includes("Segunda evaluación"));
+  assert(!printedHtml.includes("Red privada ejemplo") && !printedHtml.includes("perm-secreto"));
+  element("modal-root").innerHTML = "";
+  await click("print-report", { id: "inexistente" });
+  assert.equal(element("modal-root").innerHTML, "", "No generar PDF de una auditoría inexistente");
   downloaded = null;
   await click("download-report", { id: "audit-02" });
   assert.notEqual(downloadedName, firstName, "Cada auditoría debe tener archivo distinto");
