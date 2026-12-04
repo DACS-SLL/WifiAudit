@@ -12,6 +12,21 @@ Base local: `http://127.0.0.1:8000/api/v1`. Todas las rutas de datos exigen
 `Authorization: Bearer <token local>`; `/health` no exige token. No poner el token
 en una página pública, URL ni localStorage. No hay CORS habilitado por defecto.
 
+## Extensión local de política de organización
+
+`GET /policy/status` (con Bearer) devuelve `mode`, `organization`, `rulesVersion` y
+`chiefApprovalRequired`. En el modo de demostración, `mode=demonstration` y las
+reglas fijas siguen vigentes. Con `WIFIAUDIT_INSTALLABLE_MODE=1`, el servidor solo
+arranca si se cargó una política firmada con las ocho reglas obligatorias.
+
+En ese modo `POST /authorizations` exige además
+`X-WiFiAudit-Chief-Token: <credencial del jefe>`. Su ausencia o un valor incorrecto
+devuelve 403 `chief_approval_required`. El operador nunca envía esa credencial desde
+el navegador: el jefe usa la herramienta local documentada en
+[instalacion-jefe.md](instalacion-jefe.md). Las auditorías nuevas registran la versión
+de la política aplicada; las ya guardadas conservan su resultado anterior. Esta
+extensión no crea usuarios ni sincronización en línea.
+
 ## Identidad y medición
 
 `assetId` es la identidad pública estable del radio. `ssid` es su nombre y no concede permiso.

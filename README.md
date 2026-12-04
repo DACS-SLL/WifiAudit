@@ -23,6 +23,11 @@ descubrimiento y evaluación tienen alcances distintos. Ver [contrato vigente](d
 La evaluación usa metadatos manuales o sintéticos. No realiza capturas ni pruebas de
 contraseñas. `completed` significa evaluación terminada, no red segura.
 
+La rama de mejora de producto añade un **modo instalable** opcional: exige una política
+de reglas firmada al iniciar y una credencial separada del auditor jefe para conceder
+permisos. La guía y sus límites están en [instalacion-jefe.md](docs/instalacion-jefe.md).
+La sincronización en línea y las cuentas personales todavía no están implementadas.
+
 La planificación y sus documentos se mantienen en [base_trabajo_ciber](https://github.com/DACS-SLL/base_trabajo_ciber).
 
 ## Empezar por aquí
