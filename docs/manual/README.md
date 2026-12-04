@@ -9,6 +9,8 @@
 
 WiFiAudit está diseñado únicamente para radios y laboratorios propios autorizados. La interfaz no captura contraseñas, no prueba claves y no sustituye las validaciones del backend ni los permisos de laboratorio.
 
+El modo instalable con política firmada y aprobación separada del auditor jefe se describe en [instalacion-jefe.md](../instalacion-jefe.md). En el modo de demostración la confirmación sigue siendo una declaración del operador; no equivale a una identidad verificada.
+
 Para la integración local se requiere Python 3.13 o posterior y las dependencias del repositorio. Desde la raíz del proyecto:
 
 ```powershell
@@ -30,7 +32,7 @@ La etiqueta superior comunica el origen de la información:
 
 ## 3. Inventario
 
-Abre **Inventario** para consultar la última observación de cada `assetId`. La tabla muestra SSID saneado, estándar Wi‑Fi, protocolo, cifrado, autenticación, canal, señal, hora observada, hora de registro y fuente.
+Abre **Inventario** para consultar la última observación de cada `assetId`. Cada fila resume SSID, protocolo, cifrado, canal, señal y último nivel evaluado. **Datos de la observación** despliega estándar Wi‑Fi, autenticación, fecha observada, fecha guardada y origen. Si llegó una medición después de la última auditoría, el nivel se marca como una evaluación anterior; una red sin auditoría muestra **Sin evaluar**.
 
 La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte entre ambas medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles; no se agregan datos simulados en el modo local.
 
@@ -44,19 +46,25 @@ La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte 
 
 El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios.
 
+En el modo instalable, el jefe registra el permiso mediante la herramienta local privada. La pantalla pide únicamente el ID del permiso y consulta su vigencia; nunca solicita la credencial del jefe. Sin política firmada el backend de ese modo no arranca.
+
 ## 5. Evaluación de seguridad
 
 En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado `completed` indica que la evaluación terminó; no significa que la red sea segura.
+
+La pantalla presenta primero el nivel, el motivo y la acción recomendada. **Ver evidencia y límites** muestra regla, versión y limitaciones técnicas. En el modo instalable el auditor jefe debe registrar las ocho reglas con sus recomendaciones y limitaciones antes del arranque; sus cambios quedan versionados en las nuevas auditorías.
 
 Esta versión solo evalúa metadatos de configuración. La interfaz local no ofrece `/jobs`, captura inalámbrica, pruebas activas ni cancelación. Los permisos de alcance controlado no ejecutan esas operaciones.
 
 ## 6. Historial y detalle de auditorías
 
-Abre **Historial de auditorías** para consultar los registros persistidos por el backend. Cada entrada conserva el radio, fechas, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
+Abre **Historial de auditorías** para consultar la tabla cronológica de registros persistidos por el backend. **Ver resultado** abre el detalle de cada auditoría, con operación, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
 
 Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
 
-Para descargar un informe, identifica la auditoría que deseas consultar y pulsa **Descargar informe** en su tarjeta. El archivo de texto incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. El nombre del archivo incorpora la referencia de auditoría para distinguir descargas. La evidencia corresponde a metadatos de configuración, sin captura inalámbrica. Se omiten el SSID, el identificador original del radio y otros datos sensibles.
+Para descargar un registro, abre **Ver resultado** de la auditoría elegida y pulsa **Descargar registro TXT**. El archivo incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. Al final contiene eventos con fecha ISO 8601 UTC, nivel y campos con nombres consistentes. El nombre incorpora la referencia de auditoría para distinguir descargas.
+
+**Informe ejecutivo PDF** abre un documento imprimible de esa misma auditoría; usa la opción del navegador **Imprimir o guardar como PDF**. Resume nivel, hallazgo, acciones y límites. Ambos formatos se basan en metadatos de configuración y omiten el SSID, identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
 
 El alias es seudónimo, no anonimización irreversible: si el identificador original es predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
 

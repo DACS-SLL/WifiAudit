@@ -58,6 +58,16 @@
   window.WifiAuditApi = {
     listAlerts,
     mode: local ? "local" : "simulada",
+    async policyStatus() {
+      if (!local) return { mode: "demonstration", chiefApprovalRequired: false, organization: null, rulesVersion: "demo" };
+      return request("/policy/status");
+    },
+    async validateAuthorization({ assetId, authorizationId, scope = "configurationAssessment" }) {
+      if (!local) throw apiError("demo_only", "La validación requiere la API local.");
+      const permission = await request(`/authorizations/${encodeURIComponent(authorizationId)}/validity?assetId=${encodeURIComponent(assetId)}&scope=${encodeURIComponent(scope)}`);
+      if (permission.id !== authorizationId || permission.assetId !== assetId || permission.scope !== scope) throw apiError("invalid_response", "El permiso no corresponde a este radio y alcance.");
+      return permission;
+    },
     async listInventory() {
       if (!local) return { items: structuredClone(window.WifiAuditData.networks), simulated: true };
       return { items: await allPages("networks") };
