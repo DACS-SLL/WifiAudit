@@ -1,8 +1,7 @@
-# DC4 · Contrato de API 0.3.1 en preparación
+# Contrato vigente de API 0.3.1
 
-Preparado por Daniel Casas el 21/11/2026 en `feat/backendDc4`. La versión 0.2
-integrada en main queda [archivada](contrato-api-v02.md). Las rutas 0.2 siguen
-vigentes; esta rama añade gestión local de diccionarios, validación previa de captura
+Contrato mantenido por Daniel Casas. Las rutas anteriores siguen
+vigentes; la versión 0.3.1 añade gestión local de diccionarios, validación previa de captura
 controlada y entrega de alertas saneadas. La captura se ejecuta localmente y no tiene
 una ruta HTTP de inicio: el ejecutor consulta al backend antes, durante y justo antes de
 confirmar una captura. Campos JSON
@@ -119,7 +118,7 @@ Los errores devuelven `{ "error": { "code": "...", "message": "..." } }`.
 Los detalles internos y los valores sensibles no se reflejan en la respuesta.
 
 El [OpenAPI ejecutable](openapi.json) corresponde a este contrato y se verifica en CI.
-La [matriz de integración](decisiones-integracion.md) especifica responsables y evidencias.
+La [matriz de aceptación](pruebas/aceptacion.md) distingue funciones demostradas y pendientes.
 
 ## DC4 · Diccionarios locales de ensayo
 
@@ -147,8 +146,7 @@ no hay migración inversa. El esquema 1 sigue bloqueado.
 
 Se admiten dos nuevos alcances de permiso, `controlledCapture` y
 `controlledCredentialTest`, cada uno ligado a un `assetId`. Conceder el permiso no
-ejecuta nada. Las rutas de trabajos y cancelación aún no están habilitadas; ver
-[decisiones DC4](decisiones-dc4.md).
+ejecuta nada. Las rutas de trabajos y cancelación aún no están habilitadas.
 
 ## EP4 · Captura controlada local
 
