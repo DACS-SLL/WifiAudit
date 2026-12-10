@@ -50,3 +50,23 @@ Se registró un permiso temporal `passiveDiscovery` en `POST /api/v1/authorizati
 - **Protocolo desconocido en campo:** No se dispuso de una red propia sin cifrado o con protocolo desconocido en el entorno de prueba; ese caso sigue validado de forma sintética en `tests/test_rules.py`.
 - **Cambio controlado en EP5:** Para no alterar la configuración del router de producción ni emitir tramas externas, la línea base y el caso legítimo repetido se midieron en vivo con `netsh`, mientras que el cambio controlado degradado y el segundo radio de malla se evaluaron con `evaluate_suspicious_scan` sobre la línea base real persistida en el backend.
 - **Dependencias de EP4 (Daniel) y DC5:** `RF05` (captura física controlada EP4), `RF06` y `RF08` (dependientes de EP4 y DC5/`/jobs`) permanecen **Pendiente** y fuera del alcance de este PR.
+
+## 4. Resumen de verificación (Issue #12)
+
+| Caso / Requisito | Tipo de ejecución | Resultado | Estado |
+| --- | --- | --- | --- |
+| RF01 · Detección de red propia | Real (`netsh` + API local) | Solo `lab-radio-ep-02`, `source=detected` | Aprobado (CLI/API) |
+| RF02 · Protocolo de seguridad | Real (`WPA3`/`CCMP`) + unitarias (`OPEN`/desconocido) | Clasificación fiel sin inferir SAE/dBm | Aprobado con alcance documentado |
+| RF03 · Canal, señal y cifrado | Real (`netsh` + `GET /networks/{assetId}`) | `channel=36`, `signalPercent=90`, `signalDbm=null`, `cipher=CCMP` | Aprobado (CLI/API) |
+| EP5/RF09 · Línea base y caso legítimo | Real (`netsh` repetido contra API local) | `0` alertas generadas | Aprobado |
+| EP5/RF09 · Malla / segundo radio autorizado | Simulación controlada sobre línea base real + prueba integrada | `review` antes de autorizar; `0` alertas tras autorizar | Aprobado |
+| EP5/RF09 · Cambio controlado sospechoso | Simulación controlada sobre línea base real (`POST /api/v1/alerts`) | `suspicious` (`score=100`), sin BSSID ni sal expuestos | Aprobado |
+| Revocación de permiso `passiveDiscovery` | Real (`POST /authorizations/{id}/revoke` + CLI) | Salida código `2` antes de `netsh` | Aprobado |
+| RF05 · Captura física controlada (EP4) | Asignada a Daniel | Sin ejecución física en este PR | Pendiente |
+| RF06 / RF08 · Diccionarios DC5 y `/jobs` | Dependiente de EP4 y DC5 | Fuera del alcance de este PR | Pendiente |
+
+Pruebas automatizadas ejecutadas sobre el código:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_discovery.py tests/test_motor_integration.py tests/test_suspicious_ap.py tests/test_rules.py tests/test_contract.py
+```
