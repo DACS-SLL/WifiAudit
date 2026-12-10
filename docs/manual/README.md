@@ -1,6 +1,6 @@
 # Manual de usuario — WiFiAudit
 
-**Estado:** borrador AM4 · 20/11/2026
+**Edición AM7:** 09/12/2026 · Prueba independiente del manual pendiente.
 
 **Responsable:** Álvaro Machaca
 **Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación, historial de auditorías y alertas EP5.
@@ -9,7 +9,7 @@
 
 WiFiAudit está diseñado únicamente para radios y laboratorios propios autorizados. La interfaz no captura contraseñas, no prueba claves y no sustituye las validaciones del backend ni los permisos de laboratorio.
 
-El modo instalable con política firmada y aprobación separada del auditor jefe se describe en [instalacion-jefe.md](../instalacion-jefe.md). En el modo de demostración la confirmación sigue siendo una declaración del operador; no equivale a una identidad verificada.
+El modo instalable con política firmada y aprobación separada del auditor jefe se describe en [instalacion-jefe.md](../instalacion-jefe.md). En API LOCAL sin política de jefe, el operador declara el permiso. El prototipo abierto como archivo guarda únicamente confirmaciones simuladas.
 
 Para la integración local se requiere Python 3.13 o posterior y las dependencias del repositorio. Desde la raíz del proyecto:
 
@@ -22,12 +22,14 @@ $env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; pri
 
 En otra terminal, configura el mismo token de forma privada en la variable `WIFIAUDIT_API_TOKEN` y ejecuta `.\.venv\Scripts\python.exe -m scripts.serve_frontend`. Abre `http://127.0.0.1:8765`. El proxy local mantiene el token fuera del navegador. No abras el archivo HTML directamente cuando necesites datos del backend.
 
+Para ensayar con datos sintéticos, ejecuta `python -m scripts.demo_avance --check` y luego `python -m scripts.demo_avance` con el Python del entorno virtual. La base de la demo se elimina al detener ese proceso. Los puertos 8000 y 8765 deben estar libres.
+
 ## 2. Identificar el modo de datos
 
 La etiqueta superior comunica el origen de la información:
 
-- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.3.
-- **API SIMULADA:** datos de demostración del prototipo. No son resultados reales.
+- **API LOCAL:** datos consultados mediante el proxy local y el backend 0.3.1. La demo local también lleva esta etiqueta porque consulta el backend; sus registros tienen origen sintético.
+- **API SIMULADA:** prototipo abierto como archivo. **Simular autorización** registra una confirmación de ejemplo y permite ensayar el recorrido.
 - **API SIN CONEXIÓN:** el backend no respondió; la pantalla elimina los datos anteriores para no presentarlos como actuales.
 
 ## 3. Inventario
@@ -36,17 +38,21 @@ Abre **Inventario** para consultar la última observación de cada `assetId`. Ca
 
 La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte entre ambas medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles; no se agregan datos simulados en el modo local.
 
+![Inventario desplegado con datos sintéticos](capturas/am7-inventario.jpg)
+
 ## 4. Autorización por radio
 
-1. Selecciona un radio desde el inventario.
+1. En Inventario, pulsa **Seleccionar radio**.
 2. En **Autorización**, escribe el nombre del operador que declara el permiso.
 3. Indica una vigencia entre 1 y 1440 minutos.
 4. Marca la confirmación de propiedad y permiso.
-5. Registra el permiso.
+5. Pulsa **Registrar permiso**.
 
 El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios.
 
 En el modo instalable, el jefe registra el permiso mediante la herramienta local privada. La pantalla pide únicamente el ID del permiso y consulta su vigencia; nunca solicita la credencial del jefe. Sin política firmada el backend de ese modo no arranca.
+
+![Autorización local con un radio sintético](capturas/am7-autorizacion.jpg)
 
 ## 5. Evaluación de seguridad
 
@@ -58,33 +64,19 @@ Esta versión solo evalúa metadatos de configuración. La interfaz local no ofr
 
 ## 6. Historial y detalle de auditorías
 
-Abre **Historial de auditorías** para consultar la tabla cronológica de registros persistidos por el backend. **Ver resultado** abre el detalle de cada auditoría, con operación, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
+Abre **Historial de auditorías** para consultar la lista cronológica de registros persistidos por el backend. **Ver resultado** abre el detalle de cada auditoría, con operación, duración, resultado, recomendaciones y limitaciones del momento de la evaluación.
 
 Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
 
 Para descargar un registro, abre **Ver resultado** de la auditoría elegida y pulsa **Descargar registro TXT**. El archivo incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. Al final contiene eventos con fecha ISO 8601 UTC, nivel y campos con nombres consistentes. El nombre incorpora la referencia de auditoría para distinguir descargas.
 
-**Informe ejecutivo PDF** abre un documento imprimible de esa misma auditoría; usa la opción del navegador **Imprimir o guardar como PDF**. Resume nivel, hallazgo, acciones y límites. Ambos formatos se basan en metadatos de configuración y omiten el SSID, identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
+**Vista de impresión / PDF** abre el informe de esa misma auditoría. Pulsa **Imprimir o guardar como PDF** y elige el destino en el diálogo del navegador. Usa **Cerrar** o Escape para volver al detalle. Resume nivel, hallazgo, acciones y límites. Ambos formatos se basan en metadatos de configuración y omiten el SSID, identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
 
 El alias es seudónimo, no anonimización irreversible: si el identificador original es predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
 
-La interfaz emplea la propuesta visual Audit Ledger, con superficies claras, navegación lateral e indicadores de origen de datos. Las capturas siguientes muestran **API SIMULADA** con ejemplos; no son evidencia de una auditoría real. En móvil y tablet, el botón de tres líneas muestra u oculta el panel lateral. Las tablas mantienen sus columnas y pueden desplazarse dentro de su área cuando no caben en pantalla.
+En móvil o tablet, el botón de tres líneas muestra el panel lateral. En móvil el historial se presenta en tarjetas.
 
-![Inventario en escritorio, con datos simulados](capturas/inventario-escritorio.jpg)
-![Autorización en escritorio, con datos simulados](capturas/autorizacion-escritorio.jpg)
-![Evaluación en escritorio, con datos simulados](capturas/evaluacion-escritorio.jpg)
-![Historial en escritorio, con datos simulados](capturas/historial-escritorio.jpg)
-![Inventario en tablet, con datos simulados](capturas/inventario-tablet.jpg)
-![Inventario en móvil, con datos simulados](capturas/inventario-movil.jpg)
-
-Las siguientes capturas muestran **API LOCAL** conectada al backend con una base temporal y datos sintéticos:
-
-![Inventario consultado al backend local](capturas/inventario-api-local.jpg)
-![Autorización en modo local](capturas/autorizacion-api-local.jpg)
-![Evaluación guardada por el backend local](capturas/evaluacion-api-local.jpg)
-![Historial consultado al backend local](capturas/historial-api-local.jpg)
-
-Para reproducir estas pantallas de prueba, ejecuta `python -m scripts.demo_visual` desde la raíz y abre `http://127.0.0.1:8765`. La demostración usa una base temporal y termina con Ctrl+C.
+![Vista del informe ejecutivo con datos sintéticos](capturas/am7-informe.jpg)
 
 ## 7. Diccionarios y alcances disponibles en la API 0.3
 
@@ -108,16 +100,18 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
 
-## Alertas EP5 en API local
+## 10. Alertas EP5 en API local
 
 En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`. Introduce un `assetId` y pulsa **Consultar alertas** para solicitar el filtro al backend; déjalo vacío para consultar todos los radios. Las alertas muestran referencia pública `radioRef`, fecha observada, nivel, puntaje, indicadores, explicación y limitaciones. `review` y `suspicious` son indicios para revisión humana: no confirman suplantación. La pantalla distingue carga, lista vacía y error; ante error permite reintentar. El navegador no recibe el token del backend.
 
-La captura física sigue pendiente de validación, y los resultados DC5 siguen pendientes de integración y pruebas reales. Las imágenes siguientes usan respuestas de API simuladas y saneadas para verificar la interfaz; no acreditan captura física.
+**Referencia y limitaciones** abre el alias público del radio y el contexto necesario para interpretar la alerta. Si la consulta falla, usa **Reintentar**. Para volver a ver todos los registros, borra el identificador y pulsa **Consultar alertas**.
 
-![Alertas EP5 en escritorio con datos sintéticos](imagenes/ep5-api-sintetica-escritorio.png)
+![Filtro de alertas aplicado en móvil con datos sintéticos](capturas/am7-alertas-movil.jpg)
 
-![Alertas EP5 en móvil con datos sintéticos](imagenes/ep5-api-sintetica-movil.png)
+RF09 cuenta con evidencia sintética de la interfaz. La validación de campo continúa pendiente. RF05 (captura física), RF06 (prueba de credenciales) y RF08 (resultado de recuperación) permanecen pendientes.
 
-Las comprobaciones `python prototipo/tests/alertas_browser.py` y `node prototipo/tests/alertas-api.js` verifican la vista y el cliente con respuestas simuladas; `python -m pytest -q` comprueba el backend con una base temporal y datos sintéticos.
+## 11. Evidencia de revisión de AM7
 
-La prueba `python prototipo/tests/alertas_integracion.py` usa backend y proxy locales temporales con datos sintéticos y comprueba los dos niveles y el filtro desde el navegador.
+El 09/12/2026 se ensayó el recorrido con Chromium a 1440 × 950 y 390 × 844, una base temporal y registros sintéticos. Se comprobó inventario, permiso por radio, evaluación, persistencia del historial al recargar, dos archivos TXT, correspondencia del informe imprimible, foco del diálogo y filtro de alertas. La prueba usó el backend de la aplicación mediante un cliente de prueba y no utilizó una red inalámbrica.
+
+Queda pendiente que una segunda persona siga esta guía sin ayuda y registre los pasos que necesitó aclarar.
