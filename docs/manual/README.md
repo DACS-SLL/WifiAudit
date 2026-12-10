@@ -112,6 +112,6 @@ RF09 cuenta con evidencia sintética de la interfaz. La validación de campo con
 
 ## 11. Evidencia de revisión de AM7
 
-El 09/12/2026 se ensayó el recorrido con Chromium a 1440 × 950 y 390 × 844, una base temporal y registros sintéticos. Se comprobó inventario, permiso por radio, evaluación, persistencia del historial al recargar, dos archivos TXT, correspondencia del informe imprimible, foco del diálogo y filtro de alertas. La prueba usó el backend de la aplicación mediante un cliente de prueba y no utilizó una red inalámbrica.
+El 09/12/2026 se ensayó el recorrido con Chromium a 1440 × 950 y 390 × 844, una base temporal y registros sintéticos. Se comprobó inventario, permiso por radio, evaluación, persistencia del historial al recargar y después de reiniciar el backend con la misma base, rechazo 403 tras revocar un permiso, dos archivos TXT, correspondencia del informe imprimible, foco del diálogo y filtro de alertas. La prueba usó el backend de la aplicación mediante un cliente de prueba. Los casos de inventario vacío y error de alertas también se comprobaron en el entorno automatizado. La vista de prueba controlada indica que la integración está pendiente.
 
 Queda pendiente que una segunda persona siga esta guía sin ayuda y registre los pasos que necesitó aclarar.
