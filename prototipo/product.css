@@ -44,3 +44,7 @@ main{max-width:1600px;padding-top:34px}
   .executive-backdrop[open] { width: 100%; max-height: none; border-radius: 0; }
   .executive-grid, .executive-hero { break-inside: avoid; }
 }
+
+.permission-summary { margin: 8px 0 0; }
+.permission-summary dt { font-weight: 700; }
+.permission-summary dd { margin: 0 0 6px; overflow-wrap: anywhere; }

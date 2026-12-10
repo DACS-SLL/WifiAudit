@@ -100,6 +100,25 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   await pending;
   assert(element("view").innerHTML.includes("Registra primero el permiso"), "Un permiso de otra red no debe habilitar la evaluación");
 
+  api.policyStatus = async () => ({ chiefApprovalRequired: true, organization: "Laboratorio", rulesVersion: "2.0.0" });
+  api.validateAuthorization = async ({ assetId, authorizationId }) => {
+    assert.equal(assetId, "lab-02");
+    assert.equal(authorizationId, "perm-jefe-02");
+    return { id: authorizationId, assetId, expiresAt: "2026-11-20T15:00:00Z" };
+  };
+  await click("refresh");
+  await click("navigate", { target: "autorizacion" });
+  element("live-permission-id").value = "perm-jefe-02";
+  await listeners.submit({ target: { id: "live-permission-link" }, preventDefault() {} });
+  const expiration = new Date("2026-11-20T15:00:00Z").toLocaleString("es-PE");
+  for (const module of ["evaluacion", "autorizacion"]) {
+    await click("navigate", { target: module });
+    const view = element("view").innerHTML;
+    assert(view.includes("<code>perm-jefe-02</code>"));
+    assert(view.includes("Vigente hasta") && view.includes(expiration));
+    assert(!view.includes('id="live-actor"') && !view.includes('type="password"'));
+  }
+
   fail = true;
   await click("refresh");
   assert(element("view").innerHTML.includes("Backend desconectado"));
