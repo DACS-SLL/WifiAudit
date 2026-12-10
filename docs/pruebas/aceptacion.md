@@ -4,15 +4,15 @@
 
 | RF | Requisito | Evidencia disponible | Estado para el avance |
 | --- | --- | --- | --- |
-| RF01 | Detectar y listar redes propias | Motor EP1–EP3 y [validación en vivo saneada](ep1-ep3-en-vivo.md); inventario en la demostración sintética. | Parcial: confirmar recorrido completo de detección a interfaz. |
-| RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y vista de inventario. | Parcial: comprobar casos conocidos y desconocidos en campo. |
-| RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 e inventario. | Parcial: contrastar medidas reales con la interfaz. |
+| RF01 | Detectar y listar redes propias | Motor EP1–EP3, [validación en vivo saneada](ep1-ep3-en-vivo.md) y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado en CLI y API con red propia (`source=detected`); recorrido visual en interfaz pendiente de cierre AM6. |
+| RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado `WPA3`/`PERSONAL`/`CCMP` en campo; protocolo desconocido cubierto en pruebas unitarias. |
+| RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado en CLI y `GET /api/v1/networks/{assetId}` (`channel=36`, `signalPercent=90`, `signalDbm=null`, `cipher=CCMP`). |
 | RF04 | Evaluar fortaleza de configuración | [Reglas](../reglas-seguridad.md), API y pruebas de clasificación. | Demostrado con metadatos sintéticos; no certifica seguridad. |
-| RF05 | Capturar autenticación controlada | Módulo EP4 y [estado de la prueba](captura.md). Responsable de la prueba física: Daniel. | Pendiente: falta evidencia física válida. |
-| RF06 | Ejecutar prueba de diccionario autorizada | Diccionarios y permiso `controlledCredentialTest` preparados. | Pendiente: DC5 y ejecución real sin integrar. |
+| RF05 | Capturar autenticación controlada | Módulo EP4 y [estado de la prueba](captura.md). Responsable de la prueba física: Daniel. | Pendiente: depende del resultado físico de EP4 a cargo de Daniel. |
+| RF06 | Ejecutar prueba de diccionario autorizada | Diccionarios y permiso `controlledCredentialTest` preparados. | Pendiente: depende de EP4, DC5 y `/jobs` sin integrar. |
 | RF07 | Gestionar diccionarios | [Pruebas de API](diccionarios.md) de formato, tamaño, metadatos y retiro. | Parcial: API disponible; interfaz de gestión pendiente. |
-| RF08 | Reportar tiempo y resultado de recuperación | No existe resultado DC5 integrado. | Pendiente. |
-| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y alertas con datos sintéticos. | Parcial: falta validación de campo. |
+| RF08 | Reportar tiempo y resultado de recuperación | No existe resultado DC5 integrado. | Pendiente: depende de EP4 y DC5 sin integrar. |
+| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado con línea base real, caso legítimo en vivo, malla autorizada y cambio controlado contra el backend. |
 | RF10 | Panel de inventario y nivel de seguridad | Pruebas de interfaz con datos, vacío y error; evaluación en vista separada. | Parcial: revisión visual final pendiente. |
 | RF11 | Recomendar mejoras | El backend devuelve recomendaciones y limitaciones por regla; la interfaz las muestra. | Demostrado con datos sintéticos; revisión final pendiente. |
 | RF12 | Historial de auditorías | [Prueba de persistencia](am4-historial-backend.md) y recorrido integrado con backend temporal. | Demostrado localmente con datos sintéticos. |
