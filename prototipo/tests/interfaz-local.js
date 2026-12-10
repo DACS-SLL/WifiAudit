@@ -9,6 +9,7 @@ const listeners = {};
 function element(id) {
   if (!elements.has(id)) elements.set(id, {
     textContent: "", innerHTML: "", value: "", checked: false, hidden: false,
+    querySelector() { return { addEventListener() {}, showModal() {} }; },
     classList: { toggle() {} }, closest() { return element("flow-wrapper"); }, addEventListener() {}
   });
   return elements.get(id);
