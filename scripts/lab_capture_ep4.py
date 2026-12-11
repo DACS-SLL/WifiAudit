@@ -43,8 +43,15 @@ class LabError(RuntimeError):
     """Error legible sin revelar identificadores privados."""
 
 
-def radio_info(interface: str, channel: int) -> None:
-    """Falla antes de capturar si la interfaz no está en monitor/canal previsto."""
+def radio_info(interface: str, channel: int, mode: str = "monitor") -> None:
+    """Falla antes de capturar si la interfaz no está lista para el modo elegido.
+
+    `monitor`: la interfaz observa 802.11 en el canal del router (opción A, cliente
+    aparte). `managed`: la propia PC es el cliente conectado al router y EAPOL llega
+    con trama Ethernet (opción B). Cada modo exige el tipo de enlace adecuado.
+    """
+    if mode not in ("monitor", "managed"):
+        raise LabError("El modo debe ser monitor o managed.")
     if not INTERFACE.fullmatch(interface):
         raise LabError("El nombre de la interfaz no es válido.")
     for tool in ("iw", "dumpcap", "tshark"):
@@ -59,11 +66,15 @@ def radio_info(interface: str, channel: int) -> None:
         raise LabError("No se pudo consultar la interfaz WiFi.") from error
     if info.returncode != 0:
         raise LabError("La interfaz indicada no aparece en iw dev.")
-    if not re.search(r"(?m)^\s*type monitor\s*$", info.stdout):
+    type_match = re.search(r"(?m)^\s*type (\w+)\s*$", info.stdout)
+    actual_type = type_match.group(1) if type_match else None
+    if mode == "monitor" and actual_type != "monitor":
         raise LabError("La interfaz todavía no está en modo monitor.")
+    if mode == "managed" and actual_type != "managed":
+        raise LabError("La interfaz no está en modo gestionado (cliente conectado al router).")
     match = re.search(r"(?m)^\s*channel\s+(\d+)\b", info.stdout)
     if match is None:
-        raise LabError("La interfaz monitor no informa un canal activo.")
+        raise LabError("La interfaz no informa un canal activo; confírmalo antes de capturar.")
     if int(match.group(1)) != channel:
         raise LabError("El canal de la interfaz no coincide con el del router.")
     try:
@@ -75,8 +86,10 @@ def radio_info(interface: str, channel: int) -> None:
         raise LabError("No se pudo consultar el tipo de captura de dumpcap.") from error
     if links.returncode != 0:
         raise LabError("dumpcap no puede acceder a la interfaz; revisa sus permisos.")
-    if not re.search(r"802[._ ]?11", links.stdout, re.IGNORECASE):
-        raise LabError("La interfaz no expone tramas 802.11 a dumpcap.")
+    if mode == "monitor" and not re.search(r"802[._ ]?11", links.stdout, re.IGNORECASE):
+        raise LabError("La interfaz no expone tramas 802.11 a dumpcap; ponla en modo monitor.")
+    if mode == "managed" and not re.search(r"EN10MB|ethernet", links.stdout, re.IGNORECASE):
+        raise LabError("La interfaz no expone tramas Ethernet a dumpcap; en modo cliente EAPOL llega como 0x888e.")
 
 
 def _prompt(label: str, pattern: re.Pattern[str] | None = None) -> str:
@@ -138,8 +151,8 @@ def _wait_for_api(url: str, process: subprocess.Popen[bytes]) -> None:
     raise LabError("La API temporal no inició; revisa las dependencias de Python.")
 
 
-def execute(interface: str, channel: int, duration: int) -> int:
-    radio_info(interface, channel)
+def execute(interface: str, channel: int, duration: int, mode: str = "monitor") -> int:
+    radio_info(interface, channel, mode)
     values = _read_private_inputs()
     token = secrets.token_urlsafe(32)
     port = _free_loopback_port()
@@ -174,7 +187,7 @@ def execute(interface: str, channel: int, duration: int) -> int:
                 timeout_seconds=duration, retention_hours=1,
             )
             validator = BackendCapturePermissionValidator(api_base)
-            provider = DumpcapEapolProvider(interface)
+            provider = DumpcapEapolProvider(interface, link_mode=mode)
             with patch.dict(os.environ, {"WIFIAUDIT_API_TOKEN": token}):
                 with ControlledCaptureService(PrivateEvidenceStore(private / "evidence"), validator) as capture:
                     job = capture.start(request, provider)
@@ -205,18 +218,20 @@ def execute(interface: str, channel: int, duration: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Prueba presencial y acotada de EP4.")
-    parser.add_argument("--interface", default="mon0", help="Interfaz ya configurada en modo monitor")
+    parser.add_argument("--interface", default="mon0", help="Interfaz de captura")
     parser.add_argument("--channel", type=int, required=True, help="Canal fijo del router propio")
     parser.add_argument("--duration", type=int, default=60, help="Segundos de captura (1 a 600)")
+    parser.add_argument("--mode", choices=("monitor", "managed"), default="monitor",
+                        help="monitor: cliente aparte (opción A); managed: esta PC es el cliente (opción B)")
     parser.add_argument("--execute", action="store_true", help="Solicitar autorización e iniciar captura")
     args = parser.parse_args(argv)
     if not 1 <= args.channel <= 196 or not 1 <= args.duration <= 600:
         parser.error("Canal 1-196 y duración 1-600 segundos.")
     try:
         if args.execute:
-            return execute(args.interface, args.channel, args.duration)
-        radio_info(args.interface, args.channel)
-        print("Equipo listo para la prueba. Sin --execute no se capturó tráfico.")
+            return execute(args.interface, args.channel, args.duration, args.mode)
+        radio_info(args.interface, args.channel, args.mode)
+        print(f"Equipo listo para la prueba en modo {args.mode}. Sin --execute no se capturó tráfico.")
         return 0
     except (LabError, ValueError, OSError) as error:
         print(f"Prueba detenida: {error}", file=sys.stderr)

@@ -137,9 +137,17 @@ router ni desconectar a otros usuarios.
 | `failed` con `emptyOrInvalidEvidence` | Leer el nuevo diagnóstico local: distinguir paquetes capturados, EAPOL detectado, tramas vinculadas y secuencia. Comprobar canal, BSSID y MAC privados localmente. |
 | `timedOut` o `cancelled` | Registrar causa, sin referencia de éxito. |
 
-El proveedor existente usa el filtro `ether proto 0x888e`; si la prueba manual ve
-EAPOL pero el ejecutor falla, la compatibilidad de ese filtro con tramas 802.11 es
-una hipótesis que se debe verificar. No afirmar la causa sin evidencia.
+El proveedor aplica el filtro `ether proto 0x888e` **solo en modo `managed`** (la PC
+es el cliente y EAPOL llega con trama Ethernet). En modo `monitor` ese filtro BPF
+descartaría todas las tramas 802.11, así que el proveedor captura sin filtro y el
+analizador acota el archivo temporal a las dos direcciones autorizadas; fue la causa
+probable de los `emptyOrInvalidEvidence` del 02/12/2026. Elige el modo con
+`--mode monitor` (opción A) o `--mode managed` (opción B). Tras una captura fallida,
+lee el campo `diagnosis` del diagnóstico: `sinPaquetesCapturados` (canal, asociación
+o permisos de `dumpcap`), `sinTramasEapol` (filtro o modo de enlace: en monitor
+confirma canal y que no haya filtro), `sinTramasDelParAutorizado` (BSSID, MAC del
+cliente o canal no coinciden) o `intercambioIncompleto` (faltó parte del handshake;
+repite la reconexión). No afirmar la causa sin evidencia.
 
 El ejecutor imprime después del resultado un **diagnóstico local saneado**:
 `capturedPackets` cuenta bloques de paquetes del PCAPNG temporal;

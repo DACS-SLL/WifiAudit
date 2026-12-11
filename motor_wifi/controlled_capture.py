@@ -353,13 +353,44 @@ class TsharkEapolAnalyzer:
 class DumpcapEapolProvider:
     """Captura solo EAPOL; nunca fuerza reconexión ni inyecta paquetes."""
 
-    def __init__(self, interface: str, executable: str = "dumpcap", analyzer: TsharkEapolAnalyzer | None = None):
+    LINK_MODES = ("managed", "monitor")
+    MANAGED_CAPTURE_FILTER = "ether proto 0x888e"
+
+    def __init__(self, interface: str, executable: str = "dumpcap",
+                 analyzer: TsharkEapolAnalyzer | None = None,
+                 link_mode: str = "managed", capture_filter: str | None = None):
         if not isinstance(interface, str) or not re.fullmatch(r"[A-Za-z0-9 ._{}:-]{1,120}", interface):
             raise CaptureValidationError("La interfaz de captura no es válida.")
+        if link_mode not in self.LINK_MODES:
+            raise CaptureValidationError("El modo de enlace debe ser managed o monitor.")
         self.interface = interface
         self.executable = shutil.which(executable)
         self.analyzer = analyzer or TsharkEapolAnalyzer()
+        self.link_mode = link_mode
+        # En modo gestionado (cliente) EAPOL viaja como EtherType 0x888e, así que el
+        # filtro de captura deja solo ese tráfico. En modo monitor las tramas son
+        # 802.11 (radiotap) y ese filtro BPF descartaría todo EAPOL; por eso no se
+        # aplica filtro de captura y el analizador acota el archivo temporal a las dos
+        # direcciones autorizadas. `capture_filter` permite anular este criterio.
+        if capture_filter is None:
+            capture_filter = self.MANAGED_CAPTURE_FILTER if link_mode == "managed" else ""
+        self.capture_filter = capture_filter
         self.diagnostics: dict[str, object] = {}
+
+    @staticmethod
+    def _diagnose(captured_packets: int, counts: dict[str, object]) -> str:
+        """Nombra la primera etapa que falló usando solo recuentos, sin direcciones."""
+        if counts.get("integrity") == "intercambioCompleto":
+            return "intercambioCompleto"
+        if captured_packets == 0:
+            return "sinPaquetesCapturados"
+        if counts.get("eapolFrames", 0) == 0:
+            return "sinTramasEapol"
+        if counts.get("matchingFrames", 0) == 0:
+            return "sinTramasDelParAutorizado"
+        if counts.get("parsedFrames", 0) < 4:
+            return "intercambioIncompleto"
+        return str(counts.get("integrity") or "sinDiagnostico")
 
     def compatibility(self) -> CompatibilityReport:
         if self.executable is None:
@@ -374,10 +405,10 @@ class DumpcapEapolProvider:
         if not report.compatible:
             raise CaptureProviderError(report.reason_code or "equipmentIncompatible")
         destination.parent.mkdir(parents=True, exist_ok=True)
-        command = [
-            self.executable,
-            "-i", self.interface,
-            "-f", "ether proto 0x888e",
+        command = [self.executable, "-i", self.interface]
+        if self.capture_filter:
+            command += ["-f", self.capture_filter]
+        command += [
             "-a", f"duration:{request.timeout_seconds}",
             "-a", "filesize:1024",
             "-w", str(destination),
@@ -410,10 +441,15 @@ class DumpcapEapolProvider:
         captured_packets = count_pcapng_packets(destination.read_bytes())
         self.diagnostics = {"stage": "tsharkAnalysis", "capturedPackets": captured_packets}
         artifact = self.analyzer.analyze(request, destination)
-        self.diagnostics = {
-            "stage": "analyzed", "capturedPackets": captured_packets,
+        diagnostics = {
+            "stage": "analyzed",
+            "linkMode": self.link_mode,
+            "captureFilter": self.capture_filter or "(ninguno)",
+            "capturedPackets": captured_packets,
             **getattr(self.analyzer, "diagnostics", {}),
         }
+        diagnostics["diagnosis"] = self._diagnose(captured_packets, diagnostics)
+        self.diagnostics = diagnostics
         return artifact
 
 

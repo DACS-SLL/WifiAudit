@@ -49,9 +49,39 @@ def test_default_command_never_starts_capture(capsys):
     with patch("scripts.lab_capture_ep4.radio_info") as check, \
             patch("scripts.lab_capture_ep4.execute") as execute:
         assert main(["--interface", "mon0", "--channel", "6"]) == 0
-    check.assert_called_once_with("mon0", 6)
+    check.assert_called_once_with("mon0", 6, "monitor")
     execute.assert_not_called()
     assert "no se capturó tráfico" in capsys.readouterr().out
+
+
+def test_managed_mode_accepts_client_interface_with_ethernet_frames():
+    responses = [_result([], "type managed\nchannel 6"), _result([], "EN10MB (Ethernet)")]
+    with patch("scripts.lab_capture_ep4.shutil.which", return_value="/usr/bin/tool"), \
+            patch("scripts.lab_capture_ep4.subprocess.run", side_effect=responses):
+        radio_info("wlp2s0", 6, mode="managed")  # No debe lanzar error.
+
+
+def test_managed_mode_rejects_monitor_interface():
+    with patch("scripts.lab_capture_ep4.shutil.which", return_value="/usr/bin/tool"), \
+            patch("scripts.lab_capture_ep4.subprocess.run", return_value=_result([], "type monitor\nchannel 6")) as run:
+        with pytest.raises(LabError, match="gestionado"):
+            radio_info("mon0", 6, mode="managed")
+    assert run.call_count == 1
+
+
+def test_managed_mode_requires_ethernet_link_type():
+    responses = [_result([], "type managed\nchannel 6"), _result([], "IEEE 802.11 plus radiotap")]
+    with patch("scripts.lab_capture_ep4.shutil.which", return_value="/usr/bin/tool"), \
+            patch("scripts.lab_capture_ep4.subprocess.run", side_effect=responses):
+        with pytest.raises(LabError, match="Ethernet"):
+            radio_info("wlp2s0", 6, mode="managed")
+
+
+def test_mode_argument_is_passed_to_preflight():
+    with patch("scripts.lab_capture_ep4.radio_info") as check, \
+            patch("scripts.lab_capture_ep4.execute"):
+        assert main(["--interface", "wlp2s0", "--channel", "36", "--mode", "managed"]) == 0
+    check.assert_called_once_with("wlp2s0", 36, "managed")
 
 
 def test_local_backend_grants_permission_without_exposing_private_inputs(capsys):

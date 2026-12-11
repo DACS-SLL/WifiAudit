@@ -112,9 +112,11 @@ después del apagado.
 
 - Esta rama parte de `main`; usa el proveedor existente con una interfaz `mon0` ya
   preparada. No integra todavía los cambios de canal/modo de la rama de Enyelbert.
-- El proveedor actual usa el filtro de captura `ether proto 0x888e`. Si la captura
-  manual sí observa EAPOL y el proveedor devuelve `captureFailed`, revisar la
-  compatibilidad de ese filtro con el enlace 802.11 y los permisos de `dumpcap`.
+- El proveedor aplica el filtro `ether proto 0x888e` solo en `--mode managed`; en
+  `--mode monitor` captura sin filtro porque ese BPF no coincide con tramas 802.11.
+  Tras un fallo, usa el campo `diagnosis` del diagnóstico (`sinPaquetesCapturados`,
+  `sinTramasEapol`, `sinTramasDelParAutorizado`, `intercambioIncompleto`) para ubicar
+  la etapa antes de tocar el código o revisar permisos de `dumpcap`.
 - El backend local de esta prueba es temporal. El registro confirma la autorización
   declarada del laboratorio, pero no constituye autenticación de identidad comercial.
 - La ejecución real todavía no ha sido validada. Etiquetar cualquier resultado

@@ -358,3 +358,25 @@ def test_pcapng_packet_counter_rejects_empty_or_truncated_data():
     assert count_pcapng_packets(pcapng_with_packets(4)) == 4
     with pytest.raises(Exception):
         count_pcapng_packets(b"")
+
+
+def test_managed_mode_uses_ethertype_filter_and_monitor_mode_omits_it():
+    managed = DumpcapEapolProvider("wlp2s0", link_mode="managed")
+    monitor = DumpcapEapolProvider("mon0", link_mode="monitor")
+    assert managed.capture_filter == "ether proto 0x888e"
+    assert monitor.capture_filter == ""
+
+
+def test_invalid_link_mode_is_rejected():
+    with pytest.raises(CaptureValidationError):
+        DumpcapEapolProvider("mon0", link_mode="promiscuous")
+
+
+def test_provider_diagnosis_names_first_failing_stage():
+    diagnose = DumpcapEapolProvider._diagnose
+    assert diagnose(0, {}) == "sinPaquetesCapturados"
+    assert diagnose(12, {"eapolFrames": 0}) == "sinTramasEapol"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 0}) == "sinTramasDelParAutorizado"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 3, "parsedFrames": 2}) == "intercambioIncompleto"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 4, "parsedFrames": 4,
+                         "integrity": "intercambioCompleto"}) == "intercambioCompleto"
