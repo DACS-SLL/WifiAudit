@@ -44,6 +44,10 @@ inestable; una sal configurada debe tener al menos 16 caracteres y conservarse f
 Umbrales: `suspicious` desde 60, `review` desde 30 y `none` por debajo de 30.
 Los pesos son una regla explicable del proyecto y deben versionarse si cambian.
 
+Para la validación de campo (escenario con AP sospechoso, cambio legítimo y falso
+positivo) sigue la [guía de laboratorio EP5](ep5-laboratorio.md). EP5 usa un escaneo
+normal con `netsh` en Windows y no requiere modo monitor.
+
 ## Caso positivo sintético
 
 Línea base: SSID autorizado con WPA3/CCMP y canales 36/40. Observación: mismo alias
