@@ -46,7 +46,7 @@
       pages:{ inventario:1, diccionarios:1, resultados:1, alertas:1, auditorias:1 }, pageSizes:{}, tableFilters:{},
       networks,
       authorizations:[{ networkId:networks[0].id, date:"09/11/2026, 09:30" }],
-      dictionaries:clone(DATA.dictionaries), alerts:clone(DATA.alerts), jobs:[],
+      dictionaries:clone(DATA.dictionaries), alerts:clone(DATA.alerts),
       history:[
         { id:"AUD003", date:"09/11/2026, 10:20", networkId:networks[0].id, status:"Fallida", duration:"00:01:00", result:"No se obtuvo evidencia válida dentro del límite; revisar el equipo de prueba." },
         { id:"AUD002", date:"09/11/2026, 10:05", networkId:networks[1]?.id || networks[0].id, status:"Cancelada", duration:"00:00:48", result:"Prueba cancelada por el usuario; no se completó la evaluación." },
@@ -68,7 +68,6 @@
   const network = networkId => state.networks.find(item => item.id === networkId) || state.networks[0];
   const selected = () => network(state.selectedNetwork);
   const authorized = networkId => state.authorizations.some(item => item.networkId === networkId);
-  const activeJob = () => state.jobs.find(job => job.status === "Ejecutando");
   const report = reportId => state.history.find(item => item.id === reportId) || state.history[0];
   const setNotice = (message="", type="") => { notice.textContent = message; notice.className = message ? `notice ${type}` : ""; };
   const persist = (message="", type="") => { save(); setNotice(message, type); render(); };
@@ -159,7 +158,6 @@
   function go(module) { state.module = module; state.modal = null; save(); render(); }
   function upsertAuthorization(networkId) { const record = state.authorizations.find(item => item.networkId === networkId); if (record) record.date = now(); else state.authorizations.unshift({ networkId, date:now() }); const item = network(networkId); item.access = "Autorizada"; }
   function generateEvaluation(networkId) { const item = network(networkId); const generated = automaticEvaluation(item); item.evaluation = generated.status; state.selectedNetwork = networkId; }
-  function finishJob(status) { const job = activeJob(); if (!job) return; job.status = status; state.history.unshift({ id:nextAuditId(), date:now(), networkId:job.networkId, status, duration:status === "Completada" ? "00:02:15" : status === "Fallida" ? "00:01:00" : "00:00:48", result:status === "Completada" ? "Evaluación demostrativa completada; revisar las recomendaciones antes de concluir." : status === "Fallida" ? "No se obtuvo evidencia válida dentro del límite; revisar el equipo de prueba." : "Prueba cancelada por el usuario; no se completó la evaluación." }); state.selectedReport = state.history[0].id; }
   function download(item) { const itemNetwork = network(item.networkId); const evaluation = automaticEvaluation(itemNetwork); const text = `WiFiAudit — Informe de auditoría\n\nID de resultado: ${item.id}\nFecha: ${item.date}\nRed saneada: ${itemNetwork.name} · ${item.networkId}\nEstado: ${item.status}\nDuración: ${item.duration}\n\nConfiguración observada\nProtocolo: ${itemNetwork.protocol}\nCifrado: ${itemNetwork.cipher}\nCanal: ${itemNetwork.channel}\nSeñal: ${itemNetwork.signal}\nEvaluación: ${itemNetwork.evaluation || evaluation.status}\n\nResultado\n${item.result}\n\nRecomendación\n${evaluation.advice}\n\nLimitaciones\nDatos de demostración o datos locales anonimizados. No contiene contraseñas, IP, MAC, BSSID ni evidencia privada. El informe no afirma una prueba de velocidad de Internet.\n`; const url = URL.createObjectURL(new Blob([text], {type:"text/plain"})); const anchor = document.createElement("a"); anchor.href = url; anchor.download = `wifiaudit-informe-${item.id}.txt`; anchor.click(); URL.revokeObjectURL(url); setNotice("Informe descargado."); }
   function downloadHistoryCsv() { const quote = value => `"${String(value ?? "").replaceAll('"', '""')}"`; const rows = state.history.map(item => [item.id, item.date, item.networkId, item.status, item.duration, item.result]); const csv = `\uFEFF${[["ID de resultado","Fecha","Red","Estado","Duración","Resultado"], ...rows].map(row => row.map(quote).join(";")).join("\r\n")}`; const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"})); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "wifiaudit-historial-auditorias.csv"; anchor.click(); URL.revokeObjectURL(url); setNotice("Historial exportado en formato compatible con Excel."); }
 
@@ -178,10 +176,6 @@
     if (action === "open-test") { state.selectedNetwork = trigger.dataset.id; state.module = "prueba"; persist("Red autorizada. Puedes continuar con la prueba controlada."); return; }
     if (action === "evaluate") { generateEvaluation(trigger.dataset.id); state.module = "evaluacion"; persist("Evaluación de seguridad generada según la configuración observada."); return; }
     if (action === "save-auth") { const consent = document.getElementById("consent"); if (!consent.checked) { setNotice("Debes confirmar propiedad y permiso para esta red.", "error"); return; } try { const response = await api.authorize({ networkId:state.selectedNetwork, confirmed:true }); if (response.status !== "Autorizada") throw new Error(response.message || "La autorización no fue aceptada."); upsertAuthorization(state.selectedNetwork); state.module = "prueba"; persist(response.message || "Autorización registrada. La red queda lista para una prueba controlada."); } catch (error) { setNotice(error.message || "No se pudo registrar la autorización.", "error"); } return; }
-    if (action === "start-job") { state.jobs.push({id:id("JOB"), networkId:state.selectedNetwork, status:"Ejecutando", started:now()}); persist("Demostración iniciada."); return; }
-    if (action === "complete-job") { finishJob("Completada"); persist("La prueba quedó registrada como completada."); return; }
-    if (action === "fail-job") { finishJob("Fallida"); persist("La prueba quedó registrada como fallida.", "error"); return; }
-    if (action === "cancel-job") { finishJob("Cancelada"); persist("La prueba quedó registrada como cancelada.", "error"); return; }
     if (action === "validate-dictionary") { const item = state.dictionaries.find(row => row.id === trigger.dataset.id); item.status = "Validado"; persist("Diccionario validado para el laboratorio."); return; }
     if (action === "change-alert-status") { state.modal = {entity:"alert", mode:"status", entityId:trigger.dataset.id}; render(); return; }
     if (action === "delete-alert") { const item = state.alerts.find(row => row.id === trigger.dataset.id); if (!item || !confirm("¿Eliminar esta alerta?")) return; state.alerts = state.alerts.filter(row => row.id !== item.id); persist("Alerta eliminada."); return; }

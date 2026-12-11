@@ -77,6 +77,7 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   let printedHtml = element("modal-root").innerHTML;
   assert(printedHtml.includes("Informe ejecutivo") && printedHtml.includes("Segunda evaluación"));
   assert(!printedHtml.includes("Red privada ejemplo") && !printedHtml.includes("perm-secreto"));
+  assert(printedHtml.includes("<span>Completada</span>") && !printedHtml.includes("<span>completed</span>"), "El estado del informe debe mostrarse en español");
   element("modal-root").innerHTML = "";
   await click("print-report", { id: "inexistente" });
   assert.equal(element("modal-root").innerHTML, "", "No generar PDF de una auditoría inexistente");

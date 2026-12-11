@@ -11,7 +11,7 @@ WiFiAudit está diseñado únicamente para radios y laboratorios propios autoriz
 
 El modo instalable con política firmada y aprobación separada del auditor jefe se describe en [instalacion-jefe.md](../instalacion-jefe.md). En API LOCAL sin política de jefe, el operador declara el permiso. El prototipo abierto como archivo guarda únicamente confirmaciones simuladas.
 
-Para la integración local se requiere Python 3.13 o posterior y las dependencias del repositorio. Desde la raíz del proyecto:
+Para la integración local se requiere Python 3.14 y las dependencias del repositorio. Desde la raíz del proyecto:
 
 ```powershell
 python -m venv .venv
@@ -56,7 +56,7 @@ En el modo instalable, el jefe registra el permiso mediante la herramienta local
 
 ## 5. Evaluación de seguridad
 
-En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado `completed` indica que la evaluación terminó; no significa que la red sea segura.
+En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado **Completada** (`completed` en el registro TXT) indica que la evaluación terminó; no significa que la red sea segura.
 
 La pantalla presenta primero el nivel, el motivo y la acción recomendada. **Ver evidencia y límites** muestra regla, versión y limitaciones técnicas. En el modo instalable el auditor jefe debe registrar las ocho reglas con sus recomendaciones y limitaciones antes del arranque; sus cambios quedan versionados en las nuevas auditorías.
 
@@ -78,7 +78,7 @@ En móvil o tablet, el botón de tres líneas muestra el panel lateral. En móvi
 
 ![Vista del informe ejecutivo con datos sintéticos](capturas/am7-informe.jpg)
 
-## 7. Diccionarios y alcances disponibles en la API 0.3
+## 7. Diccionarios y alcances disponibles en la API 0.3.1
 
 La API local autenticada permite crear y consultar diccionarios de ensayo con `POST /api/v1/dictionaries?name=...`, `GET /api/v1/dictionaries` y `GET /api/v1/dictionaries/{id}`; `DELETE /api/v1/dictionaries/{id}` retira el contenido y conserva sus metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y 1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica: respaldos y archivos SQLite/WAL pueden conservar restos. Estas operaciones aún no están integradas en la interfaz local.
 
@@ -102,7 +102,7 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 
 ## 10. Alertas EP5 en API local
 
-En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`. Introduce un `assetId` y pulsa **Consultar alertas** para solicitar el filtro al backend; déjalo vacío para consultar todos los radios. Las alertas muestran referencia pública `radioRef`, fecha observada, nivel, puntaje, indicadores, explicación y limitaciones. `review` y `suspicious` son indicios para revisión humana: no confirman suplantación. La pantalla distingue carga, lista vacía y error; ante error permite reintentar. El navegador no recibe el token del backend.
+En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`. Introduce un `assetId` y pulsa **Consultar alertas** para solicitar el filtro al backend; déjalo vacío para consultar todos los radios. Las alertas muestran referencia pública `radioRef`, fecha observada, nivel, puntaje, indicadores, explicación y limitaciones. Las etiquetas **Revisar** (`review`) y **Sospechosa** (`suspicious`) son indicios para revisión humana: no confirman suplantación. La pantalla distingue carga, lista vacía y error; ante error permite reintentar. El navegador no recibe el token del backend. La tarjeta **Alertas** del panel muestra el número de la última consulta hecha en esta pantalla y, si se aplicó, el filtro usado; antes de consultar muestra «—».
 
 **Referencia y limitaciones** abre el alias público del radio y el contexto necesario para interpretar la alerta. Si la consulta falla, usa **Reintentar**. Para volver a ver todos los registros, borra el identificador y pulsa **Consultar alertas**.
 
