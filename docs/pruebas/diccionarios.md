@@ -40,8 +40,8 @@ Ejecutar desde la raíz con el entorno instalado:
 ```
 
 El retiro lógico no garantiza borrado forense de páginas SQLite, WAL ni respaldos.
-La referencia de evidencia EP4, el ejecutor real y la política de retención son
-dependencias pendientes; ver [decisiones DC4](../decisiones-dc4.md).
+Este reporte verificó la fase de preparación DC4. El estado actual del ejecutor EP4 y
+su validación física se describe en [captura.md](captura.md).
 
 También pasaron las tres comprobaciones Node del prototipo y el recorrido local
 `python -m scripts.demo_frontend_backend`: inventario vacío, alta de observación,

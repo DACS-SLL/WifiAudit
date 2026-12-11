@@ -1,7 +1,6 @@
-# DC4 · Modelo de datos 0.3 en preparación
+# Modelo de datos vigente, esquema 4
 
-Responsable: Daniel Casas. Revisado e integrado mediante el PR #1. El [modelo anterior](modelo-datos-v01.md)
-queda archivado. SQLite local con `PRAGMA user_version=4` y claves foráneas activas.
+Responsable: Daniel Casas. SQLite local con `PRAGMA user_version=4` y claves foráneas activas.
 
 | Tabla | Llave | Función |
 | --- | --- | --- |

@@ -9,7 +9,7 @@ import os
 import secrets
 import sqlite3
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -23,6 +23,7 @@ from backend.models import (
     SuspiciousAlert, SuspiciousAlertInput, SuspiciousAlertPage,
 )
 from backend.rules import evaluate
+from backend.org_policy import load as load_org_policy
 
 
 def utc_now():
@@ -88,6 +89,20 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
     token = token if token is not None else os.getenv("WIFIAUDIT_API_TOKEN", "")
     if len(token) < 32:
         raise RuntimeError("Configura WIFIAUDIT_API_TOKEN con al menos 32 caracteres aleatorios.")
+    installable_mode = os.getenv("WIFIAUDIT_INSTALLABLE_MODE") == "1"
+    chief_token = os.getenv("WIFIAUDIT_CHIEF_TOKEN", "") if installable_mode else ""
+    policy = None
+    if installable_mode:
+        if len(chief_token) < 32 or secrets.compare_digest(chief_token, token):
+            raise RuntimeError("El modo instalable requiere una credencial del auditor jefe distinta del token de API.")
+        policy_path = os.getenv("WIFIAUDIT_ORG_POLICY_PATH", "")
+        if not policy_path:
+            raise RuntimeError("El auditor jefe debe registrar una política antes de iniciar el modo instalable.")
+        try:
+            policy = load_org_policy(policy_path, chief_token)
+        except ValueError as error:
+            raise RuntimeError(f"Política de organización inválida: {error}") from error
+        evaluator = policy.evaluate
     db_path = db_path or os.getenv("WIFIAUDIT_DB_PATH") or Path(__file__).resolve().parents[1] / "data" / "wifiaudit.db"
     database = Database(db_path)
     app = FastAPI(title="WiFiAudit · API local", version="0.3.1", responses={
@@ -135,6 +150,15 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     dependencies = [Depends(authenticate)]
     prefix = "/api/v1"
+
+    @app.get(prefix + "/policy/status", dependencies=dependencies)
+    def policy_status():
+        return {
+            "mode": "installable" if installable_mode else "demonstration",
+            "organization": policy.payload["organization"] if policy else None,
+            "rulesVersion": policy.payload["version"] if policy else "2.0.0",
+            "chiefApprovalRequired": installable_mode,
+        }
 
     @app.post(prefix + "/dictionaries", response_model=DictionaryRecord,
               status_code=201, dependencies=dependencies,
@@ -279,7 +303,10 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     @app.post(prefix + "/authorizations", response_model=Authorization,
               status_code=201, dependencies=dependencies)
-    def authorize(body: AuthorizationInput):
+    def authorize(body: AuthorizationInput,
+                  chief_credential: str | None = Header(default=None, alias="X-WiFiAudit-Chief-Token")):
+        if installable_mode and (chief_credential is None or not secrets.compare_digest(chief_credential, chief_token)):
+            fail(403, "chief_approval_required", "La autorización requiere la credencial del auditor jefe.")
         with database.connect(write=True) as connection:
             if body.scope != "passiveDiscovery":
                 latest_observation(connection, body.assetId)

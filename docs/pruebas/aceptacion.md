@@ -1,65 +1,31 @@
-# Matriz inicial de aceptación — WiFiAudit
+# Matriz de aceptación del avance — WiFiAudit
 
-**Tarea:** AM1 · Diseñar flujo y aceptación  
-**Responsable de coordinación:** Álvaro Machaca  
-**Estado:** Plantilla inicial. Se completa con resultados reales durante AM6.
+**Corte:** 6 de diciembre de 2026. **Revisor de aceptación:** Daniel Casas. Esta matriz separa las funciones reproducibles con datos sintéticos de las que necesitan una prueba física o una integración pendiente. «Parcial» no equivale a requisito aprobado.
 
-## Cómo usar esta matriz
+| RF | Requisito | Evidencia disponible | Estado para el avance |
+| --- | --- | --- | --- |
+| RF01 | Detectar y listar redes propias | Motor EP1–EP3 y [validación en vivo saneada](ep1-ep3-en-vivo.md); inventario en la demostración sintética. | Parcial: confirmar recorrido completo de detección a interfaz. |
+| RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y vista de inventario. | Parcial: comprobar casos conocidos y desconocidos en campo. |
+| RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 e inventario. | Parcial: contrastar medidas reales con la interfaz. |
+| RF04 | Evaluar fortaleza de configuración | [Reglas](../reglas-seguridad.md), API y pruebas de clasificación. | Demostrado con metadatos sintéticos; no certifica seguridad. |
+| RF05 | Capturar autenticación controlada | Módulo EP4 y [estado de la prueba](captura.md). Responsable de la prueba física: Daniel. | Pendiente: falta evidencia física válida. |
+| RF06 | Ejecutar prueba de diccionario autorizada | Diccionarios y permiso `controlledCredentialTest` preparados. | Pendiente: DC5 y ejecución real sin integrar. |
+| RF07 | Gestionar diccionarios | [Pruebas de API](diccionarios.md) de formato, tamaño, metadatos y retiro. | Parcial: API disponible; interfaz de gestión pendiente. |
+| RF08 | Reportar tiempo y resultado de recuperación | No existe resultado DC5 integrado. | Pendiente. |
+| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y alertas con datos sintéticos. | Parcial: falta validación de campo. |
+| RF10 | Panel de inventario y nivel de seguridad | Pruebas de interfaz con datos, vacío y error; evaluación en vista separada. | Parcial: revisión visual final pendiente. |
+| RF11 | Recomendar mejoras | El backend devuelve recomendaciones y limitaciones por regla; la interfaz las muestra. | Demostrado con datos sintéticos; revisión final pendiente. |
+| RF12 | Historial de auditorías | [Prueba de persistencia](am4-historial-backend.md) y recorrido integrado con backend temporal. | Demostrado localmente con datos sintéticos. |
+| RF13 | Exportar informe | Prueba de dos auditorías con archivos distintos y referencias correspondientes. | Parcial: salida ejecutiva y revisión del informe final pendientes. |
+| RF14 | Confirmar propiedad y autorización por radio | Backend rechaza permiso ausente, vencido o de otro radio. Política del auditor jefe integrada en modo instalable. | Demostrado en API; presentación final del permiso pendiente. |
+| RF15 | Mostrar advertencias de uso autorizado | Aviso en interfaz y alcance explicado en el manual. | Demostrado en interfaz; revisión final pendiente. |
 
-Para cada requisito se debe registrar, cuando exista una versión integrada: versión, precondiciones, pasos ejecutados, resultado esperado, resultado observado, enlace a evidencia saneada, autor, revisor y fecha. Un estado “Pendiente” no es una aprobación.
+## Condiciones para cerrar el proyecto
 
-| RF | Requisito funcional | Escenario de aceptación | Resultado esperado | Responsable principal | Estado inicial |
-|---|---|---|---|---|---|
-| RF01 | Detectar y listar redes propias de laboratorio. | Con el laboratorio autorizado disponible, abrir el inventario. | Se muestran solamente las redes identificadas como autorizadas. | Enyelbert / Daniel | Pendiente |
-| RF02 | Identificar protocolo de seguridad. | Consultar el detalle de una red con protocolo conocido y otra sin información suficiente. | Se muestra la clasificación observada o “Desconocido”; no se infiere una clasificación. | Enyelbert | Pendiente |
-| RF03 | Mostrar identificador, canal, señal y cifrado. | Abrir una red del inventario. | Los campos coinciden con la respuesta del backend e incluyen sus unidades. | Enyelbert / Álvaro | Pendiente |
-| RF04 | Evaluar fortaleza de configuración. | Consultar una red clasificada por el backend. | Se muestra la evaluación, su evidencia y sus límites sin afirmar recuperación de claves. | Daniel | Pendiente |
-| RF05 | Capturar autenticación de una red de prueba. | Con autorización válida y equipos propios, iniciar la prueba controlada. | Se presentan estados de inicio, éxito, fallo y límite de tiempo; la evidencia real no se sube al repositorio. | Enyelbert | Pendiente |
-| RF06 | Ejecutar prueba de diccionario autorizada. | Usar una configuración compatible y autorizada. | La prueba solo puede iniciarse con autorización y se informa resultado o ausencia de coincidencia. | Daniel / Enyelbert | Pendiente |
-| RF07 | Configurar y gestionar diccionarios. | Cargar o seleccionar un diccionario permitido. | Se validan formato, procedencia y errores sin publicar archivos no autorizados. | Daniel | Pendiente |
-| RF08 | Reportar tiempo y resultado de recuperación. | Elegir una red y un ID de resultado en la vista Resultados. | Se muestran duración, estado y resultado detallado sin presentar un fallo como éxito. | Daniel | Pendiente |
-| RF09 | Detectar indicios de AP no autorizado o gemelo. | Comparar inventario autorizado con una red conocida y un registro desconocido. | La alerta explica el indicio y sus limitaciones; no declara una suplantación como certeza. | Enyelbert | Pendiente |
-| RF10 | Panel de inventario y nivel de seguridad. | Abrir inventario con datos, sin datos y con error de conexión. | La interfaz muestra cada estado claramente y permite abrir el detalle de una red. | Álvaro | Pendiente |
-| RF11 | Recomendar mejoras. | Consultar el detalle de un resultado con hallazgos. | Se muestran recomendaciones relacionadas con los resultados disponibles y limitaciones. | Daniel / Álvaro | Pendiente |
-| RF12 | Historial de auditorías. | Completar una auditoría, recargar la aplicación y abrir Historial. | Se consultan datos persistidos; cancelada o fallida no aparece como exitosa y se puede abrir el detalle. | Álvaro / Daniel | Pendiente |
-| RF13 | Exportar informe. | Abrir un resultado A desde Resultados o Historial y descargar su informe. | El archivo abre correctamente y corresponde a A, no a otra auditoría. | Álvaro | Pendiente |
-| RF14 | Confirmar propiedad y autorización por red. | Elegir una red, confirmar permiso y repetir con una segunda red. | El backend valida cada red; no se permite continuar sin confirmación ni reutilizar la previa. | Álvaro / Daniel | Pendiente |
-| RF15 | Mostrar advertencias de uso en laboratorio. | Abrir la autorización y una prueba controlada. | El aviso de uso exclusivo con redes propias y autorizadas es visible antes de operar. | Álvaro | Pendiente |
+1. Daniel debe completar EP4 con router y cliente propios, permiso `controlledCapture` vigente y evidencia saneada. Si la captura falla, registrar el error y mantener RF05, RF06 y RF08 pendientes.
+2. Enyelbert debe validar detección y alertas EP5 en escenario controlado, incluidos cambios legítimos y falsos positivos.
+3. Álvaro debe cerrar el diseño Audit Ledger, el manual publicable, la presentación de permisos y los informes en escritorio y móvil.
+4. DC5 y `/jobs` requieren contrato, implementación y pruebas antes de declarar RF06 y RF08 cumplidos.
+5. Daniel debe revisar los resultados de cada RF contra el commit exacto de la versión presentada. Las pruebas sintéticas no se deben presentar como mediciones WiFi reales.
 
-## Casos transversales obligatorios
-
-| Caso | Resultado esperado | Estado |
-|---|---|---|
-| Red no autorizada | El backend la rechaza y la interfaz no permite iniciar auditoría. | Pendiente |
-| Adaptador ausente | Se informa el problema de forma comprensible y se puede volver a intentar. | Pendiente |
-| Protocolo desconocido | Se muestra “Desconocido”, sin datos inventados. | Pendiente |
-| Captura vacía o límite de tiempo | Se comunica que no se obtuvo evidencia válida; no se marca como éxito. | Pendiente |
-| Cancelación | La interfaz muestra estado cancelado y evita crear trabajos duplicados. | Pendiente |
-| Exportación incompleta | El informe conserva la advertencia de resultado incompleto. | Pendiente |
-| Pantalla pequeña y teclado | Los controles se leen y se pueden usar sin depender exclusivamente del mouse. | Pendiente |
-| Autorización rechazada | No se permite iniciar la prueba y se comunica el rechazo. | Pendiente |
-| Tiempo límite sin evidencia | Se muestra un resultado fallido; no se marca como éxito. | Pendiente |
-| Servicio no disponible | Los módulos afectados no muestran datos desactualizados como si fueran actuales. | Pendiente |
-
-## Registro de evidencia por ejecución
-
-Copiar este bloque debajo del RF que se pruebe durante AM6:
-
-```md
-### Ejecución RFXX — AAAA-MM-DD
-
-- Versión:
-- Precondiciones:
-- Pasos ejecutados:
-- Resultado esperado:
-- Resultado observado:
-- Evidencia saneada:
-- Autor de la prueba:
-- Revisor:
-- Estado: Aprobado / Fallido / Pendiente
-- Incidencia relacionada:
-```
-
-## Coordinación de aceptación — entrega 27/11/2026
-
-La matriz anterior cubre los 15 requisitos. Para el 27/11 deben asociarse a cada fila versión candidata, evidencia saneada, resultado observado, fecha y revisión de sus responsables indicados. Registrar como **pendiente** cualquier requisito sin evidencia de integración o validación; las pruebas sintéticas no acreditan captura física ni resultados DC5. RF09 dispone de pruebas del contrato y de interfaz con datos sintéticos; la validación integral queda pendiente de revisión. La coordinación y aprobación por los responsables quedan pendientes de confirmación.
+La demostración reproducible del avance se ejecuta con `python -m scripts.demo_avance --check` y `python -m scripts.demo_avance`; consulta el [README](../../README.md) para instalación. Las evidencias específicas se conservan en `docs/pruebas/` y los tests automatizados en `tests/` y `prototipo/tests/`.
