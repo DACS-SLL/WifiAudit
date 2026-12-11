@@ -143,6 +143,28 @@ privado. Un `clientRef` es un alias local; no debe ser una MAC ni un dato person
   resultado saneado durante 30 días; Daniel debe aprobar o modificar ese plazo.
 - SQLite, WAL y respaldos privados requieren una política adicional de borrado seguro.
 
+## Prueba de diccionario controlada (DC5)
+
+Con un handshake propio ya capturado se puede ejecutar la prueba de diccionario (RF06) y
+registrar su tiempo y resultado (RF08) en `/jobs`, sin exponer la contraseña. El ejecutor
+`scripts/lab_credential_test.py` lee un **JSON local** del handshake y un diccionario
+local, confirma el permiso `controlledCredentialTest` y registra un resultado saneado.
+
+El JSON del handshake se mantiene solo en el equipo (nunca a Git ni al chat) y contiene,
+en hexadecimal: `ssid`, `apMac`, `clientMac`, `anonce`, `snonce`, `eapolFrame` (la trama
+EAPOL-Key, normalmente el mensaje 2, con el campo MIC a ceros), `mic` (16 bytes) y
+`keyVersion` (1 o 2). Esos campos se obtienen del handshake capturado con `tshark -T json`
+(`wlan.ra`/`wlan.ta`, `wlan_rsna_eapol.keydes.nonce`, `wlan_rsna_eapol.keydes.mic`,
+`wlan_rsna_eapol.keydes.key_info`). El motor calcula PMK (PBKDF2) y el MIC de cada
+candidato; solo informa si hubo recuperación y el `secretRef` (SHA-256), nunca la clave.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt
+.\.venv\Scripts\python.exe -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt --execute
+```
+
+El resultado público del trabajo no incluye SSID, BSSID, MAC ni la contraseña recuperada.
+
 ## Límites
 
 Las pruebas de transiciones usan un proveedor sintético explícito y no acreditan captura
