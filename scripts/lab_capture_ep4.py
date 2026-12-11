@@ -191,7 +191,11 @@ def execute(interface: str, channel: int, duration: int, mode: str = "monitor") 
             with patch.dict(os.environ, {"WIFIAUDIT_API_TOKEN": token}):
                 with ControlledCaptureService(PrivateEvidenceStore(private / "evidence"), validator) as capture:
                     job = capture.start(request, provider)
-                    print("Captura iniciada. Reconecta manualmente SOLO el teléfono propio ahora.")
+                    if mode == "managed":
+                        print("Captura iniciada. Reconecta SOLO esta PC a su propio router ahora "
+                              "(p. ej. en otra terminal: nmcli dev disconnect <if> && nmcli dev connect <if>).")
+                    else:
+                        print("Captura iniciada. Reconecta manualmente SOLO el cliente propio (p. ej. el teléfono) ahora.")
                     try:
                         result = capture.wait(job, duration + 12)
                     except KeyboardInterrupt:
