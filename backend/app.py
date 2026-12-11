@@ -19,7 +19,8 @@ from backend.database import Database, insert
 from backend.controlled import DictionaryValidationError, MAX_DICTIONARY_BYTES, validate_dictionary
 from backend.models import (
     Audit, AuditInput, AuditPage, Authorization, AuthorizationInput,
-    DictionaryPage, DictionaryRecord, ErrorResponse, Evaluation, Network, NetworkInput, NetworkPage,
+    DictionaryPage, DictionaryRecord, ErrorResponse, Evaluation, Job, JobInput, JobPage,
+    Network, NetworkInput, NetworkPage,
     SuspiciousAlert, SuspiciousAlertInput, SuspiciousAlertPage,
 )
 from backend.rules import evaluate
@@ -82,6 +83,12 @@ def read_audit(row):
     record.pop("observationId", None)
     for field in ("networkSnapshot", "result"):
         record[field] = json.loads(record[field])
+    return record
+
+
+def read_job(row):
+    record = dict(row)
+    record["recovered"] = bool(record["recovered"])
     return record
 
 
@@ -383,5 +390,51 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
     def get_audit(identity: str):
         with database.connect() as connection:
             return read_audit(require_row(connection, "audits", identity))
+
+    @app.post(prefix + "/jobs", response_model=Job, status_code=201, dependencies=dependencies)
+    def create_job(body: JobInput):
+        with database.connect(write=True) as connection:
+            now = clock()
+            valid_authorization(connection, body.authorizationId, body.assetId,
+                                "controlledCredentialTest", now)
+            dictionary = require_row(connection, "dictionaries", body.dictionaryId)
+            if dictionary["removedAt"] is not None:
+                fail(409, "dictionary_removed",
+                     "El diccionario fue retirado; registra la prueba con uno vigente.")
+            if body.result.entriesTested > dictionary["entryCount"]:
+                fail(422, "entries_exceed_dictionary",
+                     "entriesTested supera el tamaño del diccionario.")
+            record = {
+                "id": str(uuid4()), "assetId": body.assetId,
+                "authorizationId": body.authorizationId, "operation": body.operation,
+                "dictionaryId": body.dictionaryId, "dictionaryRef": dictionary["sha256"],
+                "captureReferenceId": body.captureReferenceId, "status": body.result.status,
+                "recovered": 1 if body.result.recovered else 0,
+                "attempts": body.result.attempts, "entriesTested": body.result.entriesTested,
+                "elapsedMs": body.result.elapsedMs, "secretRef": body.result.secretRef,
+                "errorCode": body.result.errorCode, "createdAt": now.isoformat(),
+            }
+            insert(connection, "jobs", record)
+        return read_job(record)
+
+    @app.get(prefix + "/jobs", response_model=JobPage, dependencies=dependencies)
+    def list_jobs(assetId: str | None = None, limit: int = Query(50, ge=1, le=100),
+                  offset: int = Query(0, ge=0)):
+        with database.connect() as connection:
+            if assetId is None:
+                rows = connection.execute(
+                    "SELECT * FROM jobs ORDER BY createdAt DESC, id LIMIT ? OFFSET ?", (limit, offset)
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    "SELECT * FROM jobs WHERE assetId = ? ORDER BY createdAt DESC, id LIMIT ? OFFSET ?",
+                    (assetId, limit, offset),
+                ).fetchall()
+        return {"items": [read_job(row) for row in rows], "limit": limit, "offset": offset}
+
+    @app.get(prefix + "/jobs/{identity}", response_model=Job, dependencies=dependencies)
+    def get_job(identity: str):
+        with database.connect() as connection:
+            return read_job(require_row(connection, "jobs", identity))
 
     return app

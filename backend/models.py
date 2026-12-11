@@ -191,6 +191,75 @@ class DictionaryPage(Model):
     offset: int
 
 
+class CredentialTestResultInput(Model):
+    status: Literal["completed", "failed", "timedOut", "cancelled"]
+    recovered: StrictBool
+    attempts: Annotated[int, Field(strict=True, ge=0)]
+    entriesTested: Annotated[int, Field(strict=True, ge=0)]
+    elapsedMs: Annotated[float, Field(ge=0)]
+    secretRef: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    errorCode: str | None = Field(default=None, max_length=80)
+
+    @field_validator("entriesTested")
+    @classmethod
+    def entries_cover_attempts(cls, value, info):
+        if value < info.data.get("attempts", 0):
+            raise ValueError("entriesTested no puede ser menor que attempts.")
+        return value
+
+
+class JobInput(Model):
+    assetId: AssetId
+    authorizationId: str = Field(min_length=1, max_length=80)
+    dictionaryId: str = Field(min_length=1, max_length=80)
+    captureReferenceId: str = Field(min_length=1, max_length=120)
+    operation: Literal["controlledCredentialTest"] = "controlledCredentialTest"
+    result: CredentialTestResultInput
+
+    @field_validator("result")
+    @classmethod
+    def coherent_result(cls, value):
+        if value.recovered:
+            if value.status != "completed":
+                raise ValueError("Solo un trabajo completado puede marcar recovered.")
+            if value.secretRef is None:
+                raise ValueError("Una recuperación requiere secretRef.")
+            if value.errorCode is not None:
+                raise ValueError("Una recuperación no lleva errorCode.")
+        else:
+            if value.secretRef is not None:
+                raise ValueError("Sin recuperación no debe haber secretRef.")
+            if value.status == "failed" and value.errorCode is None:
+                raise ValueError("Un trabajo fallido requiere errorCode.")
+            if value.status != "failed" and value.errorCode is not None:
+                raise ValueError("Solo un trabajo fallido lleva errorCode.")
+        return value
+
+
+class Job(Model):
+    id: str
+    assetId: AssetId
+    authorizationId: str
+    operation: Literal["controlledCredentialTest"]
+    dictionaryId: str
+    dictionaryRef: str
+    captureReferenceId: str
+    status: Literal["completed", "failed", "timedOut", "cancelled"]
+    recovered: bool
+    attempts: int
+    entriesTested: int
+    elapsedMs: float
+    secretRef: str | None
+    errorCode: str | None
+    createdAt: str
+
+
+class JobPage(Model):
+    items: list[Job]
+    limit: int
+    offset: int
+
+
 class ErrorDetail(Model):
     code: str
     message: str

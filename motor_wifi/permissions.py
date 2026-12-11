@@ -53,6 +53,18 @@ def check_controlled_capture_permission(authorization_id: str, asset_id: str,
     )
 
 
+def check_controlled_credential_permission(authorization_id: str, asset_id: str,
+                                           api_base: str) -> dict:
+    """Confirma en el backend el permiso controlledCredentialTest antes de la prueba."""
+
+    if not authorization_id:
+        raise AuthorizationError("La prueba de credenciales requiere authorizationId.")
+    return _check_permission(
+        authorization_id, asset_id, "controlledCredentialTest", api_base,
+        "No se confirmó un permiso vigente de prueba de credenciales en la API local.",
+    )
+
+
 def fetch_inventory_baselines(networks: list[AuthorizedNetwork], api_base: str) -> dict[str, StoredNetworkBaseline]:
     """Lee la última medición guardada; nunca deriva la línea base del escaneo actual."""
 
