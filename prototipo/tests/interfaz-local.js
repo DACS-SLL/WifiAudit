@@ -9,6 +9,7 @@ const listeners = {};
 function element(id) {
   if (!elements.has(id)) elements.set(id, {
     textContent: "", innerHTML: "", value: "", checked: false, hidden: false,
+    querySelector() { return { addEventListener() {}, showModal() {} }; },
     classList: { toggle() {} }, closest() { return element("flow-wrapper"); }, addEventListener() {}
   });
   return elements.get(id);
@@ -72,6 +73,14 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   for (const label of ["Referencia de auditoría", "Alias del radio", "Alcance:", "Inicio:", "Fin:", "Duración:", "Regla:", "Versión de reglas:", "Hallazgos:", "metadatos de configuración; sin captura"]) assert(downloaded.includes(label), `Falta ${label}`);
   assert(downloaded.includes("Verificar PMF") && downloaded.includes("Sin captura"));
   assert(!downloaded.includes("lab-01") && !downloaded.includes("Red sintética"));
+  await click("print-report", { id: "audit-02" });
+  let printedHtml = element("modal-root").innerHTML;
+  assert(printedHtml.includes("Informe ejecutivo") && printedHtml.includes("Segunda evaluación"));
+  assert(!printedHtml.includes("Red privada ejemplo") && !printedHtml.includes("perm-secreto"));
+  assert(printedHtml.includes("<span>Completada</span>") && !printedHtml.includes("<span>completed</span>"), "El estado del informe debe mostrarse en español");
+  element("modal-root").innerHTML = "";
+  await click("print-report", { id: "inexistente" });
+  assert.equal(element("modal-root").innerHTML, "", "No generar PDF de una auditoría inexistente");
   downloaded = null;
   await click("download-report", { id: "audit-02" });
   assert.notEqual(downloadedName, firstName, "Cada auditoría debe tener archivo distinto");
@@ -91,6 +100,25 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
   finishAuthorization({ id: "perm-02", assetId: "lab-01", expiresAt: "2026-11-20T15:00:00Z" });
   await pending;
   assert(element("view").innerHTML.includes("Registra primero el permiso"), "Un permiso de otra red no debe habilitar la evaluación");
+
+  api.policyStatus = async () => ({ chiefApprovalRequired: true, organization: "Laboratorio", rulesVersion: "2.0.0" });
+  api.validateAuthorization = async ({ assetId, authorizationId }) => {
+    assert.equal(assetId, "lab-02");
+    assert.equal(authorizationId, "perm-jefe-02");
+    return { id: authorizationId, assetId, expiresAt: "2026-11-20T15:00:00Z" };
+  };
+  await click("refresh");
+  await click("navigate", { target: "autorizacion" });
+  element("live-permission-id").value = "perm-jefe-02";
+  await listeners.submit({ target: { id: "live-permission-link" }, preventDefault() {} });
+  const expiration = new Date("2026-11-20T15:00:00Z").toLocaleString("es-PE");
+  for (const module of ["evaluacion", "autorizacion"]) {
+    await click("navigate", { target: module });
+    const view = element("view").innerHTML;
+    assert(view.includes("<code>perm-jefe-02</code>"));
+    assert(view.includes("Vigente hasta") && view.includes(expiration));
+    assert(!view.includes('id="live-actor"') && !view.includes('type="password"'));
+  }
 
   fail = true;
   await click("refresh");
