@@ -1,6 +1,6 @@
 # Matriz de aceptación del avance — WiFiAudit
 
-**Corte:** 6 de diciembre de 2026. **Revisor de aceptación:** Daniel Casas. Esta matriz separa las funciones reproducibles con datos sintéticos de las que necesitan una prueba física o una integración pendiente. «Parcial» no equivale a requisito aprobado.
+**Corte:** 11 de diciembre de 2026. **Revisor de aceptación:** Daniel Casas. Esta matriz separa las funciones reproducibles con datos sintéticos de las que necesitan una prueba física o una integración pendiente. «Parcial» no equivale a requisito aprobado.
 
 | RF | Requisito | Evidencia disponible | Estado para el avance |
 | --- | --- | --- | --- |
@@ -8,7 +8,7 @@
 | RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y vista de inventario. | Parcial: comprobar casos conocidos y desconocidos en campo. |
 | RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 e inventario. | Parcial: contrastar medidas reales con la interfaz. |
 | RF04 | Evaluar fortaleza de configuración | [Reglas](../reglas-seguridad.md), API y pruebas de clasificación. | Demostrado con metadatos sintéticos; no certifica seguridad. |
-| RF05 | Capturar autenticación controlada | Módulo EP4 y [estado de la prueba](captura.md). Responsable de la prueba física: Daniel. | Pendiente: falta evidencia física válida. |
+| RF05 | Capturar autenticación controlada | Módulo EP4 y [captura física válida](captura.md) del 11/12/2026 (`completed`, `intercambioCompleto`, Linux/MT7921). | Demostrado: captura física real saneada. |
 | RF06 | Ejecutar prueba de diccionario autorizada | Diccionarios y permiso `controlledCredentialTest` preparados. | Pendiente: DC5 y ejecución real sin integrar. |
 | RF07 | Gestionar diccionarios | [Pruebas de API](diccionarios.md) de formato, tamaño, metadatos y retiro. | Parcial: API disponible; interfaz de gestión pendiente. |
 | RF08 | Reportar tiempo y resultado de recuperación | No existe resultado DC5 integrado. | Pendiente. |
@@ -22,7 +22,7 @@
 
 ## Condiciones para cerrar el proyecto
 
-1. Daniel debe completar EP4 con router y cliente propios, permiso `controlledCapture` vigente y evidencia saneada. Si la captura falla, registrar el error y mantener RF05, RF06 y RF08 pendientes.
+1. ~~Daniel debe completar EP4 con router y cliente propios, permiso `controlledCapture` vigente y evidencia saneada.~~ **Hecho el 11/12/2026** (captura `completed`, Linux con MediaTek MT7921; evidencia saneada en `captura.md`). RF05 queda demostrado; RF06 y RF08 siguen pendientes de DC5.
 2. Enyelbert debe validar detección y alertas EP5 en escenario controlado, incluidos cambios legítimos y falsos positivos.
 3. Álvaro debe cerrar el diseño Audit Ledger, el manual publicable, la presentación de permisos y los informes en escritorio y móvil.
 4. DC5 y `/jobs` requieren contrato, implementación y pruebas antes de declarar RF06 y RF08 cumplidos.

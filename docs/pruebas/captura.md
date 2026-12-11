@@ -1,8 +1,9 @@
 # EP4 · Captura de autenticación controlada
 
 Fecha de comprobación: 24/11/2026. Responsable: Enyelbert Panta.
-Revisor: Daniel Casas. Estado: **módulo y estados listos; captura física bloqueada
-por incompatibilidad del equipo actual**.
+Revisor: Daniel Casas. Estado: **módulo y estados listos; captura física real `completed`
+con `intercambioCompleto` el 11/12/2026 en equipo Linux con monitor mode** (ver la sección
+«Captura física válida»). El bloqueo previo correspondía al equipo Windows/Intel.
 
 No se incluyen capturas, claves, SSID, BSSID, rutas privadas ni identificadores de
 permiso. El escenario declarado por el operador está limitado a radio y cliente propios
@@ -17,6 +18,7 @@ o expresamente autorizados para `controlledCapture`.
 | Proveedor de captura | `dumpcap`/`tshark` | No instalados; proveedor real no disponible |
 | Monitor mode | Documentación oficial de Intel | No compatible en adaptadores Intel actuales |
 | Decisión real | Sonda `DumpcapEapolProvider` | `failed`, `captureToolUnavailable`, sin evidencia |
+| Equipo Linux (11/12/2026) | Ubuntu 26.04.1 LTS, MediaTek MT7921 / `mt7921e` | Monitor mode disponible; captura física `completed` (ver sección siguiente) |
 
 Referencia: [Intel Wireless Support for Packet Injection and Monitor Mode](https://www.intel.com/content/www/us/en/support/articles/000058933/wireless/intel-wireless-ac-products.html).
 El proveedor implementado no inyecta paquetes ni fuerza desconexiones. Si existe un
@@ -26,9 +28,35 @@ ordenada de mensajes 1–4 del four-way handshake. Los mensajes 1/2 deben compar
 de repetición y 3/4 el contador inmediatamente siguiente. Esas direcciones no forman parte del resultado público ni
 del manifiesto; la autenticación debe iniciarse manualmente en el escenario propio.
 
-La ausencia de la herramienta o de paquetes válidos no se representa como éxito. En
-este equipo no se ejecutó una captura física y EP4 no debe presentarse como evidencia
-real completada hasta disponer de un proveedor aprobado y compatible.
+La ausencia de la herramienta o de paquetes válidos no se representa como éxito. El
+11/12/2026 se ejecutó una captura física real en equipo Linux con un proveedor compatible;
+su evidencia saneada se registra en la sección siguiente. El bloqueo descrito arriba
+corresponde al equipo Windows/Intel.
+
+## Captura física válida — EP4 completado (11/12/2026)
+
+Ejecución: Daniel Casas. Escenario propio y autorizado (`controlledCapture`). No se
+incluyen SSID, BSSID, MAC, claves, rutas privadas ni identificadores de permiso.
+
+| Elemento | Valor saneado |
+| --- | --- |
+| Sistema | Ubuntu 26.04.1 LTS (live USB no persistente) |
+| Kernel | 7.0.0-30-generic |
+| Adaptador y controlador | MediaTek MT7921 / Filogic 330 [14c3:7961] · driver `mt7921e` |
+| Opción | A — monitor mode (`mon0`); la PC solo observa, cliente propio aparte |
+| Banda / canal | 5 GHz / canal 36 |
+| Commit | `849350a` (feat/danielPruebaCapturaEp4) |
+| Comando | `python -m scripts.lab_capture_ep4 --interface mon0 --channel 36 --mode monitor --duration 90 --execute` |
+| Estado | `completed` |
+| diagnosis | `intercambioCompleto` |
+| Diagnóstico saneado | capturedPackets 6240 · eapolFrames 4 · matchingFrames 4 · parsedFrames 4 · messageNumbers [1,2,3,4] · integrity `intercambioCompleto` |
+| referenceId público | `3e7632f7-585a-445b-be89-a57bbd679b17` |
+
+El monitor mode quedó operativo en Linux con el adaptador MediaTek MT7921 (`mt7921e`), a
+diferencia del bloqueo documentado en Windows/Intel. La captura se inició manualmente
+reconectando solo el cliente propio en 5 GHz; el proveedor no inyecta tramas ni fuerza
+desconexiones. La evidencia y el manifiesto privados viven fuera de Git y vencen según la
+política de retención; aquí solo consta el resultado saneado.
 
 ## Módulo entregado
 
@@ -118,5 +146,7 @@ privado. Un `clientRef` es un alias local; no debe ser una MAC ni un dato person
 ## Límites
 
 Las pruebas de transiciones usan un proveedor sintético explícito y no acreditan captura
-WiFi. La compatibilidad real queda bloqueada en este equipo. No se implementan
-desautenticación, inyección, recuperación de claves ni diccionarios en EP4.
+WiFi; esa acreditación la aporta la captura física del 11/12/2026 en Linux (ver arriba).
+La compatibilidad quedó bloqueada en el equipo Windows/Intel, no en Linux con MediaTek
+MT7921. No se implementan desautenticación, inyección, recuperación de claves ni
+diccionarios en EP4; RF06 y RF08 siguen pendientes de DC5.
