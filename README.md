@@ -9,7 +9,7 @@ Avance de una aplicación local para registrar, evaluar y consultar redes WiFi d
 | API y SQLite | Inventario, observaciones, permisos por `assetId`, evaluación de metadatos, historial, alertas y metadatos de diccionarios. |
 | Interfaz local | Inventario, autorización de evaluación, resultados, historial, informes por auditoría y alertas; puede usarse con API local o datos simulados identificados. |
 | Motor EP1–EP3 | Descubrimiento en Windows con `netsh`, filtro de radios autorizados, consulta previa de permiso y envío de observaciones al backend. Hay evidencia de laboratorio saneada. |
-| EP4 | Ejecutor local y validaciones automatizadas integrados; **la captura física válida está pendiente**. Daniel realiza esa prueba. |
+| EP4 | Ejecutor local y validaciones automatizadas integrados; **captura física real `completed`** el 11/12/2026 en Linux con MediaTek MT7921 (ver [captura.md](docs/pruebas/captura.md)). RF06 y RF08 siguen pendientes de DC5. |
 | EP5/RF09 | Indicadores de AP sospechoso y alertas explicables; su validación de campo sigue pendiente. |
 | DC5 y `/jobs` | No hay contrato ni integración final; no se presentan como funciones terminadas. |
 
