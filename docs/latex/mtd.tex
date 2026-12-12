@@ -1,0 +1,194 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{wifiaudit-doc}
+\fijarcabecera{WiFiAudit}{MTD}
+
+\begin{document}
+
+\portadawifiaudit{MTD}{Memoria Técnico Descriptiva}{%
+Auditoría de redes WiFi propias o autorizadas}
+
+\renewcommand{\contentsname}{Índice}
+\tableofcontents
+\newpage
+
+\section{Objetivo}
+Desarrollar una herramienta \textbf{local} de laboratorio que registre observaciones de
+radios WiFi propios o autorizados, evalúe sus metadatos de configuración con reglas
+explicables, conserve el historial de auditorías, detecte indicios de punto de acceso
+sospechoso y permita, sobre escenarios propios y autorizados, la captura controlada del
+intercambio de autenticación y una prueba de diccionario cuyo resultado se reporta de forma
+saneada. El sistema no sustituye una auditoría de campo ni certifica la seguridad de una red.
+
+\section{Título del Software}
+\textbf{WiFiAudit} --- Auditoría de seguridad WiFi en laboratorio.
+
+\section{Tecnologías Utilizadas}
+WiFiAudit se desarrolló con las siguientes tecnologías:
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Lenguaje:} Python 3.14.
+  \item \textbf{API local:} FastAPI, Starlette, Pydantic y Uvicorn.
+  \item \textbf{Persistencia:} SQLite (biblioteca estándar), con esquema versionado y migraciones.
+  \item \textbf{Motor inalámbrico:} \texttt{netsh} (Windows) para descubrimiento;
+        \texttt{dumpcap}/\texttt{tshark} para la captura EAPOL (EP4) en Linux.
+  \item \textbf{Criptografía:} \texttt{hashlib} (PBKDF2-HMAC-SHA1) y \texttt{hmac} para la
+        verificación WPA2-PSK.
+  \item \textbf{Interfaz:} aplicación web local (HTML, CSS y JavaScript) servida por un proxy
+        local en Python.
+  \item \textbf{Pruebas:} pytest y httpx; comprobaciones de interfaz en Node.
+\end{itemize}
+
+\section{Requisitos Funcionales}
+El estado corresponde al avance verificado del repositorio. «Parcial» indica función
+disponible a falta de revisión visual o validación puntual; «Demostrado» indica evidencia
+reproducible (sintética o de campo según el requisito).
+\begin{longtable}{p{1.2cm} p{8.2cm} p{3.6cm}}
+\toprule
+\textbf{RF} & \textbf{Descripción} & \textbf{Estado} \\
+\midrule
+\endhead
+RF01 & Detectar y listar redes propias & Parcial \\
+RF02 & Identificar el protocolo de seguridad & Parcial \\
+RF03 & Mostrar ID, canal, señal y cifrado & Parcial \\
+RF04 & Evaluar la fortaleza de la configuración & Demostrado (sintético) \\
+RF05 & Capturar autenticación controlada & Demostrado (captura física) \\
+RF06 & Ejecutar prueba de diccionario autorizada & Demostrado (campo) \\
+RF07 & Gestionar diccionarios & Parcial (API) \\
+RF08 & Reportar tiempo y resultado de recuperación & Demostrado \\
+RF09 & Detectar indicios de AP sospechoso & Demostrado (campo) \\
+RF10 & Panel de inventario y nivel de seguridad & Parcial \\
+RF11 & Recomendar mejoras & Demostrado (sintético) \\
+RF12 & Historial de auditorías & Demostrado \\
+RF13 & Exportar informe & Parcial \\
+RF14 & Confirmar propiedad y autorización por radio & Demostrado (API) \\
+RF15 & Mostrar advertencias de uso autorizado & Demostrado (interfaz) \\
+\bottomrule
+\end{longtable}
+
+\section{Diagramas del Sistema}
+
+\subsection{Diagrama de Componentes}
+La arquitectura se organiza en capas: la interfaz web local y su proxy, la API local, la
+lógica de negocio, la persistencia y el motor inalámbrico.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[
+  font=\small,
+  capa/.style={draw,rounded corners,align=center,minimum height=1cm,minimum width=3.2cm,fill=blue!4},
+  mod/.style={draw,align=center,minimum height=0.8cm,minimum width=2.9cm,fill=gray!6},
+  arr/.style={-{Latex[length=2mm]},gray!60!black}]
+  \node[capa] (ui) {Interfaz web local\\\footnotesize prototipo/ + serve\_frontend};
+  \node[capa,below=0.9cm of ui] (api) {API local (FastAPI)\\\footnotesize backend/app.py --- /api/v1};
+  \node[mod,below=0.9cm of api,xshift=-3.3cm] (rules) {Evaluación\\\footnotesize rules.py / org\_policy.py};
+  \node[mod,below=0.9cm of api,xshift=3.3cm] (ctrl) {Trabajos y diccionarios\\\footnotesize controlled.py};
+  \node[capa,below=2.4cm of api] (db) {Persistencia SQLite\\\footnotesize database.py (esquema 5)};
+  \node[capa,right=2.2cm of api] (motor) {Motor inalámbrico\\\footnotesize motor\_wifi/};
+  \draw[arr] (ui) -- node[right]{\footnotesize HTTP+token} (api);
+  \draw[arr] (api) -- (rules);
+  \draw[arr] (api) -- (ctrl);
+  \draw[arr] (rules) -- (db);
+  \draw[arr] (ctrl) -- (db);
+  \draw[arr] (api) -- (db);
+  \draw[arr] (motor) -- node[above,font=\footnotesize]{datos} (api);
+\end{tikzpicture}
+\caption{Diagrama de componentes del sistema WiFiAudit}
+\fuente{Elaboración propia}
+\end{figure}
+
+El \textbf{motor inalámbrico} (\texttt{motor\_wifi/}) descubre radios autorizados a partir de
+\texttt{netsh}, consulta permisos vigentes y envía observaciones; incluye el proveedor de
+captura EP4 (\texttt{controlled\_capture.py}), el motor de recuperación WPA2 de RF06
+(\texttt{credential\_test.py}) y los indicios EP5 (\texttt{suspicious\_ap.py}). La \textbf{API
+local} valida el token Bearer y los permisos antes de aceptar datos o evaluar. La
+\textbf{persistencia} conserva una instantánea de la observación y del resultado de cada
+auditoría.
+
+\subsection{Módulos y tipos principales}
+{\footnotesize
+\begin{longtable}{p{5.6cm} p{7.4cm}}
+\toprule
+\textbf{Módulo / tipo} & \textbf{Responsabilidad} \\
+\midrule
+\endhead
+\texttt{backend/app.py} & Rutas \texttt{/api/v1}: observaciones, permisos, auditorías, diccionarios, alertas, trabajos y estado de política. \\
+\texttt{backend/rules.py} & Clasifica metadatos y entrega nivel, explicación, recomendaciones y limitaciones. \\
+\texttt{backend/database.py} & SQLite, esquema 5 y migraciones; instantáneas de auditoría. \\
+\texttt{motor\_wifi/suspicious\_ap.py} & Indicios de AP sospechoso (RF09) con puntaje explicable. \\
+\texttt{motor\_wifi/controlled\_capture.py} & Captura EAPOL controlada (EP4): estados, permiso, retención y validez. \\
+\texttt{motor\_wifi/credential\_test.py} & Recuperación WPA2-PSK (RF06): PBKDF2, PRF y MIC; resultado saneado. \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Flujos principales}
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{Evaluación (RF04):} la interfaz registra un permiso \texttt{configurationAssessment};
+        el backend valida el permiso, aplica las reglas sobre la última observación y persiste
+        la auditoría con regla y versión.
+  \item \textbf{Captura EP4 (RF05):} el ejecutor local confirma el permiso \texttt{controlledCapture},
+        captura la secuencia EAPOL, valida el intercambio y guarda una referencia saneada.
+  \item \textbf{Prueba de diccionario (RF06/RF08):} con un handshake propio, el motor deriva el
+        PMK por cada candidato y compara el MIC; registra en \texttt{/jobs} el tiempo y el
+        resultado, sin exponer la contraseña.
+  \item \textbf{Indicios EP5 (RF09):} el motor compara el escaneo con la línea base autorizada y
+        publica alertas con indicadores y limitaciones para revisión humana.
+\end{itemize}
+
+\section{Implementación}
+\subsection{Estructura del Proyecto}
+\begin{lstlisting}
+WifiAudit/
+  backend/        API local (FastAPI): app, models, database, rules,
+                  controlled, org_policy
+  motor_wifi/     motor: discovery, netsh, permissions, suspicious_ap,
+                  controlled_capture, credential_test
+  scripts/        ejecutores y demos: serve_frontend, demo_avance,
+                  lab_capture_ep4, lab_credential_test, lab_handshake_extract
+  prototipo/      interfaz web local (HTML, CSS, JS) y sus pruebas
+  docs/           contrato-api, modelo-datos, manual, memoria, pruebas
+  tests/          pruebas de backend y motor (pytest)
+\end{lstlisting}
+
+\subsection{Fragmentos de Código Relevantes}
+\textbf{Recuperación WPA2-PSK (RF06).} El motor deriva el PMK con PBKDF2 y compara el MIC del
+handshake sin exponer la frase de acceso (\texttt{credential\_test.py}):
+\begin{lstlisting}
+def passphrase_matches(handshake, passphrase):
+    if not 8 <= len(passphrase) <= 63:
+        return False
+    pmk = pbkdf2_hmac("sha1", passphrase.encode(), handshake.ssid.encode(), 4096, 32)
+    return hmac.compare_digest(pairwise_mic(pmk, handshake), handshake.mic)
+\end{lstlisting}
+
+\textbf{Indicios de AP sospechoso (RF09).} Cada indicador suma un peso explicable
+(\texttt{suspicious\_ap.py}):
+\begin{lstlisting}
+if normalized_bssid not in authorized_bssids:
+    score += 40; indicators.append("unknownRadioForAuthorizedSsid")
+if security_rank[observed] < security_rank[baseline]:
+    score += 35; indicators.append("securityDowngrade")
+# ...suspicious >= 60, review >= 30
+\end{lstlisting}
+
+\textbf{Registro de la prueba de diccionario (DC5).} La ruta \texttt{POST /api/v1/jobs} valida
+el permiso y guarda solo el resultado saneado (\texttt{backend/app.py}):
+\begin{lstlisting}
+valid_authorization(connection, body.authorizationId, body.assetId,
+                    "controlledCredentialTest", now)
+record = {"status": body.result.status, "recovered": ...,
+          "elapsedMs": body.result.elapsedMs, "secretRef": body.result.secretRef}
+\end{lstlisting}
+
+\section{Interfaz de Usuario}
+La interfaz local presenta el inventario, la autorización por radio, la evaluación, el
+historial de auditorías y las alertas. Las pantallas y su recorrido se documentan en el
+\emph{Manual de Usuario}; a continuación se señalan las vistas principales.
+
+\subsection{Página principal e inventario}
+\capturapendiente{Panel principal e Inventario con las fichas de radios.}
+\subsection{Autorización y evaluación}
+\capturapendiente{Autorización por radio y resultado de la evaluación.}
+\subsection{Historial e informe}
+\capturapendiente{Historial de auditorías y vista de impresión del informe.}
+\subsection{Alertas de AP sospechoso}
+\capturapendiente{Sección de Alertas con indicadores y limitaciones.}
+
+\end{document}

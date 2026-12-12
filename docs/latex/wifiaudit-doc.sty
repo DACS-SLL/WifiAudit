@@ -1,0 +1,99 @@
+% Estilo común para los documentos LaTeX de WiFiAudit (Manual de Usuario y MTD).
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{wifiaudit-doc}[2026/12/12 Estilo WiFiAudit]
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-noshorthands]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+\usepackage{hyperref}
+
+\definecolor{enlace}{RGB}{20,40,160}
+\definecolor{url}{RGB}{30,120,180}
+\hypersetup{colorlinks=true,linkcolor=enlace,urlcolor=url,citecolor=enlace}
+
+% Cabecera y pie: izquierda proyecto, derecha tipo de documento.
+\newcommand{\cabeceraizq}{WiFiAudit}
+\newcommand{\cabecerader}{}
+\newcommand{\fijarcabecera}[2]{\renewcommand{\cabeceraizq}{#1}\renewcommand{\cabecerader}{#2}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\cabeceraizq}
+\fancyhead[R]{\small\cabecerader}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Figuras: etiqueta en negrita y línea "Fuente".
+\captionsetup{labelfont=bf,labelsep=period}
+\newcommand{\fuente}[1]{\par\vspace{2pt}\centerline{\itshape Fuente: #1}}
+
+% Cuadro "Consejo" (verde) y "Nota" (azul).
+\newtcolorbox{consejo}{enhanced,colback=green!4,colframe=green!55!black,
+  coltitle=white,fonttitle=\bfseries,title=Consejo,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+\newtcolorbox{nota}[1][Nota]{enhanced,colback=blue!3,colframe=enlace,
+  coltitle=white,fonttitle=\bfseries,title=#1,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt}
+
+% Marcador de captura pendiente (las pantallas las aporta Enyelbert).
+\newcommand{\capturapendiente}[1]{%
+  \begin{figure}[H]\centering
+  \fcolorbox{gray!60}{gray!8}{\parbox[c][3.2cm][c]{0.78\textwidth}{\centering
+  \textbf{[Captura pendiente]}\\[2pt]\small #1\\[2pt]
+  \itshape A cargo de Enyelbert (pruebas e imágenes del manual).}}
+  \end{figure}}
+
+% Bloques de código (comandos de consola).
+\definecolor{codbg}{RGB}{245,246,249}
+\lstdefinestyle{wifi}{basicstyle=\ttfamily\footnotesize,backgroundcolor=\color{codbg},
+  frame=single,rulecolor=\color{gray!40},breaklines=true,breakatwhitespace=false,
+  columns=fullflexible,keepspaces=true,xleftmargin=4pt,xrightmargin=4pt,
+  showstringspaces=false,upquote=true,literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1
+  {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+  {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1 {¿}{{?`}}1 {¡}{{!`}}1}
+\lstset{style=wifi}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\AtBeginDocument{\sloppy}
+
+% Portada institucional común.
+% #1 tipo de documento, #2 subtítulo del software, #3 línea de proyecto.
+\newcommand{\portadawifiaudit}[3]{%
+  \begin{titlepage}\centering
+  \vspace*{2.2cm}
+  {\LARGE\bfseries Universidad La Salle - Arequipa\par}
+  \vspace{0.8cm}
+  {\large Facultad de Ingeniería\par}
+  \vspace{0.3cm}
+  {\large Escuela Profesional de Ingeniería de Software\par}
+  \vspace{2.4cm}
+  {\LARGE\bfseries #1\par}
+  \vspace{0.9cm}
+  {\LARGE\bfseries WiFiAudit\par}
+  \vspace{0.3cm}
+  {\large #2\par}
+  \vspace{0.6cm}
+  {\normalsize\textbf{Proyecto:} #3\par}
+  \vspace{2.4cm}
+  {\normalsize\textbf{Curso:} Ciberseguridad\par}
+  \vspace{0.25cm}
+  {\normalsize\textbf{Semestre:} X\par}
+  \vspace{0.25cm}
+  {\normalsize\textbf{Docente:} Marco Antonio Camacho Alatrista\par}
+  \vspace{0.25cm}
+  {\normalsize\textbf{Estudiantes:} Daniel Casas, Álvaro Machaca, Enyelbert Panta\par}
+  \vspace{1.2cm}
+  {\normalsize Arequipa, Perú\par}
+  {\normalsize \today\par}
+  \end{titlepage}}
