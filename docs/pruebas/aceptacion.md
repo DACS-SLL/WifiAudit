@@ -12,7 +12,7 @@
 | RF06 | Ejecutar prueba de diccionario autorizada | DC5 y `/jobs` integrados; motor WPA2-PSK (`motor_wifi.credential_test`) y ejecutor local con pruebas. | Demostrado (software): recuperación verificada contra un handshake propio; corrida de campo contra captura real pendiente. |
 | RF07 | Gestionar diccionarios | [Pruebas de API](diccionarios.md) de formato, tamaño, metadatos y retiro. | Parcial: API disponible; interfaz de gestión pendiente. |
 | RF08 | Reportar tiempo y resultado de recuperación | `/jobs` registra `elapsedMs`, `recovered`, intentos y `secretRef` saneado (nunca la contraseña). | Demostrado (software): tiempo y resultado persistidos y consultables. |
-| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y alertas con datos sintéticos. | Parcial: falta validación de campo. |
+| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y [evidencia de campo](ep5-laboratorio.md#evidencia-de-campo-12122026) del 12/12/2026 (sospechoso `suspicious`, falso positivo `review`, cese al retirar el rogue). | Demostrado: detección en campo con indicadores explicables y falso positivo marcado para revisión. |
 | RF10 | Panel de inventario y nivel de seguridad | Pruebas de interfaz con datos, vacío y error; evaluación en vista separada. | Parcial: revisión visual final pendiente. |
 | RF11 | Recomendar mejoras | El backend devuelve recomendaciones y limitaciones por regla; la interfaz las muestra. | Demostrado con datos sintéticos; revisión final pendiente. |
 | RF12 | Historial de auditorías | [Prueba de persistencia](am4-historial-backend.md) y recorrido integrado con backend temporal. | Demostrado localmente con datos sintéticos. |
@@ -23,7 +23,7 @@
 ## Condiciones para cerrar el proyecto
 
 1. ~~Daniel debe completar EP4 con router y cliente propios, permiso `controlledCapture` vigente y evidencia saneada.~~ **Hecho el 11/12/2026** (captura `completed`, Linux con MediaTek MT7921; evidencia saneada en `captura.md`). RF05 queda demostrado.
-2. Enyelbert debe validar detección y alertas EP5 en escenario controlado, incluidos cambios legítimos y falsos positivos.
+2. ~~Enyelbert debe validar detección y alertas EP5 en escenario controlado, incluidos cambios legítimos y falsos positivos.~~ **Hecho el 12/12/2026** (evidencia de campo saneada en [ep5-laboratorio.md](ep5-laboratorio.md#evidencia-de-campo-12122026); RF09 demostrado).
 3. Álvaro debe cerrar el diseño Audit Ledger, el manual publicable, la presentación de permisos y los informes en escritorio y móvil.
 4. ~~DC5 y `/jobs` requieren contrato, implementación y pruebas antes de declarar RF06 y RF08 cumplidos.~~ **Hecho**: contrato DC5, `/jobs`, motor de diccionario y ejecutor local con pruebas. Queda la corrida de campo de RF06 contra un handshake real (la evidencia EP4 no retiene material criptográfico, así que requiere una captura que conserve el handshake para la prueba).
 5. Daniel debe revisar los resultados de cada RF contra el commit exacto de la versión presentada. Las pruebas sintéticas no se deben presentar como mediciones WiFi reales.

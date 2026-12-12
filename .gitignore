@@ -16,3 +16,5 @@ data/
 *.db-wal
 *.db-shm
 autorizacion-local.json
+auth-ep5.json
+auth-*.json
