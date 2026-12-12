@@ -124,6 +124,34 @@ def _first_val(layers, want):
     return None
 
 
+def _address(layers, keys):
+    """Dirección MAC desde el valor normal o, si falta (jsonraw), desde `*_raw`."""
+    for key in keys:
+        for value in (_first_val(layers, key), None):
+            if value:
+                try:
+                    return _mac_to_hex(value)
+                except ExtractError:
+                    pass
+        raw = _first_raw(layers, key + "_raw")
+        if raw:
+            try:
+                return _mac_to_hex(raw[0])
+            except ExtractError:
+                pass
+    return None
+
+
+def _mic_offset(eapol_hex, mic_hex, mic_pos, eapol_pos):
+    """Ubica el MIC dentro de la trama EAPOL: por posición si cuadra, si no por contenido."""
+    frame = bytes.fromhex(eapol_hex)
+    mic = bytes.fromhex(mic_hex)
+    by_pos = mic_pos - eapol_pos
+    if 0 <= by_pos and frame[by_pos:by_pos + len(mic)] == mic:
+        return by_pos
+    return frame.find(mic)  # respaldo por contenido (como fix_hs del laboratorio)
+
+
 def parse_packets(packets: list) -> list[dict]:
     """Convierte la salida jsonraw de tshark en mensajes EAPOL normalizados."""
     messages = []
@@ -134,17 +162,20 @@ def parse_packets(packets: list) -> list[dict]:
         nonce = _first_raw(layers, "keydes.nonce")
         key_info = _first_raw(layers, "keydes.key_info")
         # Monitor: tramas 802.11 (wlan.ta/ra). Gestionado: tramas Ethernet (eth.src/dst).
-        ta = _first_val(layers, "wlan.ta") or _first_val(layers, "wlan.sa") or _first_val(layers, "eth.src")
-        ra = _first_val(layers, "wlan.ra") or _first_val(layers, "wlan.da") or _first_val(layers, "eth.dst")
+        ta = _address(layers, ["wlan.ta", "wlan.sa", "eth.src"])
+        ra = _address(layers, ["wlan.ra", "wlan.da", "eth.dst"])
         if not all((eapol, mic, nonce, key_info, ta, ra)):
             continue
+        offset = _mic_offset(eapol[0], mic[0], int(mic[1]), int(eapol[1]))
+        if offset < 0:
+            continue  # no se pudo ubicar el MIC en esta trama
         messages.append({
-            "ta": _mac_to_hex(ta), "ra": _mac_to_hex(ra),
+            "ta": ta, "ra": ra,
             "key_info": int(key_info[0], 16),
             "nonce": nonce[0].lower(),
             "mic": mic[0].lower(),
             "eapol": eapol[0].lower(),
-            "mic_offset": int(mic[1]) - int(eapol[1]),
+            "mic_offset": offset,
         })
     return messages
 

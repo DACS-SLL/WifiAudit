@@ -90,5 +90,40 @@ def test_parse_packets_reads_ethernet_managed_capture():
     assert parsed["mic_offset"] == MIC_OFFSET and parsed["mic"] == mic.hex()
 
 
+def test_parse_packets_reads_raw_addresses_as_in_real_jsonraw():
+    # tshark -T jsonraw entrega direcciones solo en *_raw (hex), sin el valor normal.
+    _, mic, _, m2 = _real_handshake()
+    eapol_hex = m2["eapol"]
+    eapol_pos, mic_pos = 36, 36 + MIC_OFFSET
+    packet = {"_source": {"layers": {
+        "wlan": {"wlan.ta_raw": [CLIENT.hex(), 10, 6, 0, 0], "wlan.ra_raw": [AP.hex(), 16, 6, 0, 0]},
+        "eapol_raw": [eapol_hex, eapol_pos, len(eapol_hex) // 2, 0, 0],
+        "wlan_rsna_eapol": {
+            "wlan_rsna_eapol.keydes.key_info_raw": ["010a", 40, 2, 0, 0],
+            "wlan_rsna_eapol.keydes.nonce_raw": [SNONCE.hex(), 49, 32, 0, 0],
+            "wlan_rsna_eapol.keydes.mic_raw": [mic.hex(), mic_pos, 16, 0, 0],
+        },
+    }}}
+    [parsed] = parse_packets([packet])
+    assert parsed["ta"] == CLIENT.hex() and parsed["ra"] == AP.hex()
+    assert parsed["mic_offset"] == MIC_OFFSET and parsed["mic"] == mic.hex()
+
+
+def test_parse_packets_falls_back_to_content_search_for_mic_offset():
+    _, mic, _, m2 = _real_handshake()
+    eapol_hex = m2["eapol"]
+    packet = {"_source": {"layers": {
+        "wlan": {"wlan.ta_raw": [CLIENT.hex(), 10, 6, 0, 0], "wlan.ra_raw": [AP.hex(), 16, 6, 0, 0]},
+        "eapol_raw": [eapol_hex, 36, len(eapol_hex) // 2, 0, 0],
+        "wlan_rsna_eapol": {
+            "wlan_rsna_eapol.keydes.key_info_raw": ["010a", 40, 2, 0, 0],
+            "wlan_rsna_eapol.keydes.nonce_raw": [SNONCE.hex(), 49, 32, 0, 0],
+            "wlan_rsna_eapol.keydes.mic_raw": [mic.hex(), 999999, 16, 0, 0],  # posición incoherente
+        },
+    }}}
+    [parsed] = parse_packets([packet])
+    assert parsed["mic_offset"] == MIC_OFFSET  # ubicado por contenido pese a la posición mala
+
+
 def test_parse_packets_skips_non_handshake_frames():
     assert parse_packets([{"_source": {"layers": {"wlan": {"wlan.ta": "02:00:00:00:bb:02"}}}}]) == []

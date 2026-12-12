@@ -144,3 +144,22 @@ Con un `recovered: true` contra tu propio handshake (por cualquiera de los dos m
 queda demostrado en campo; las pruebas automatizadas (`tests/test_credential_test.py`,
 `tests/test_lab_handshake_extract.py`) respaldan la lógica. Si el adaptador no entra en modo
 monitor o no aparece el mensaje 2, anota el punto exacto y qué método/adaptador usaste.
+
+## Evidencia de campo (12/12/2026)
+
+Corrida real en Ubuntu sobre un handshake propio capturado (escenario autorizado,
+`controlledCredentialTest`). Resultado saneado de `/jobs` (sin SSID, BSSID, MAC ni
+contraseña; `secretRef`/`dictionaryRef` son hashes SHA-256):
+
+| Campo | Valor |
+| --- | --- |
+| `status` | `completed` |
+| `recovered` | `true` |
+| `attempts` | 3 |
+| `entriesTested` | 3 |
+| `elapsedMs` | 6.386 |
+| `captureReferenceId` | `3e7632f7` (captura EP4) |
+
+La frase de prueba estaba en el diccionario, por lo que `recovered: true` demuestra RF06 de
+extremo a extremo (captura → extracción → recuperación) y RF08 (reporte de tiempo y
+resultado). La contraseña no se registró ni se imprimió.
