@@ -18,3 +18,13 @@ data/
 autorizacion-local.json
 auth-ep5.json
 auth-*.json
+
+# LaTeX (temporales)
+*.aux
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+docs/latex/*.log
+docs/latex/*.out
+docs/latex/*.toc
+docs/latex/build*.log

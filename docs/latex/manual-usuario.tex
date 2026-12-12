@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{wifiaudit-doc}
+\fijarcabecera{WiFiAudit}{Manual de Usuario}
+
+\begin{document}
+
+\portadawifiaudit{Manual de Usuario}{Auditoría de seguridad WiFi en laboratorio}{%
+Auditoría de redes WiFi propias o autorizadas}
+
+\renewcommand{\contentsname}{Índice}
+\tableofcontents
+\newpage
+
+\section{Introducción}
+
+\subsection{Propósito del Manual}
+Este manual explica, paso a paso, cómo usar la interfaz local de \textbf{WiFiAudit} para
+registrar radios propios, autorizar su evaluación, interpretar los resultados, consultar el
+historial y revisar las alertas de punto de acceso sospechoso. Está pensado para un operador
+de laboratorio, sin asumir conocimientos previos de la herramienta.
+
+\subsection{Descripción General del Sistema}
+WiFiAudit es una aplicación \textbf{local} de laboratorio que permite:
+\begin{itemize}[leftmargin=1.4em]
+  \item Registrar y consultar observaciones de redes propias o autorizadas (inventario).
+  \item Autorizar la evaluación de un radio y obtener una clasificación explicable de sus
+        metadatos de configuración.
+  \item Consultar el historial de auditorías persistido y exportar informes saneados.
+  \item Revisar indicios de AP sospechoso (alertas) para verificación humana.
+\end{itemize}
+WiFiAudit solo debe usarse con radios y laboratorios propios o expresamente autorizados. La
+interfaz no captura contraseñas, no prueba claves y no sustituye las validaciones del backend
+ni los permisos de laboratorio. Una clasificación \textbf{Completada} indica que terminó una
+evaluación; \emph{no} certifica que la red sea segura.
+
+\section{Acceso al Sistema}
+A diferencia de un servicio en Internet, WiFiAudit se ejecuta \textbf{localmente} en el
+equipo del operador. El acceso consiste en poner en marcha el backend y el proxy local, y
+abrir la interfaz en el navegador. No se debe publicar esta API en Internet.
+
+\subsection{Requisitos y puesta en marcha}
+Se requiere Python 3.14 y las dependencias del repositorio. Desde la raíz del proyecto, en
+PowerShell, instala el entorno y arranca el backend con un token aleatorio:
+\begin{lstlisting}
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt -c constraints.txt
+$env:WIFIAUDIT_API_TOKEN = (& .\.venv\Scripts\python.exe -c 'import secrets; print(secrets.token_urlsafe(32))')
+.\.venv\Scripts\python.exe -m uvicorn backend.app:create_app --factory --host 127.0.0.1 --port 8000
+\end{lstlisting}
+En una segunda terminal, con el \textbf{mismo} token en la variable \texttt{WIFIAUDIT\_API\_TOKEN},
+ejecuta el proxy del frontend y abre la interfaz:
+\begin{lstlisting}
+.\.venv\Scripts\python.exe -m scripts.serve_frontend
+\end{lstlisting}
+Abre \url{http://127.0.0.1:8765}. El proxy local mantiene el token fuera del navegador. Los
+puertos 8000 y 8765 deben estar libres.
+\begin{consejo}
+No abras el archivo HTML directamente cuando necesites datos del backend: usa siempre
+\url{http://127.0.0.1:8765} para que el proxy añada el token de forma segura.
+\end{consejo}
+
+\subsection{Modo de demostración sintética}
+Para ensayar el recorrido sin un backend permanente, ejecuta primero la comprobación y luego
+la demostración con datos sintéticos:
+\begin{lstlisting}
+.\.venv\Scripts\python.exe -m scripts.demo_avance --check
+.\.venv\Scripts\python.exe -m scripts.demo_avance
+\end{lstlisting}
+La base de la demostración se elimina al detener ese proceso. Los datos sintéticos sirven para
+verificar la integración y \emph{no} representan una medición de campo.
+
+\subsection{Identificar el modo de datos}
+La etiqueta superior de la interfaz comunica el origen de la información:
+\begin{itemize}[leftmargin=1.4em]
+  \item \textbf{API LOCAL:} datos consultados mediante el proxy local y el backend. La
+        demostración también lleva esta etiqueta porque consulta el backend; sus registros
+        tienen origen sintético.
+  \item \textbf{API SIMULADA:} prototipo abierto como archivo. \textbf{Simular autorización}
+        registra una confirmación de ejemplo y permite ensayar el recorrido.
+  \item \textbf{API SIN CONEXIÓN:} el backend no respondió; la pantalla elimina los datos
+        anteriores para no presentarlos como actuales.
+\end{itemize}
+
+\section{Inventario}
+Abre \textbf{Inventario} para consultar la última observación de cada \texttt{assetId}. Cada
+ficha resume SSID, protocolo, cifrado, canal, señal y último nivel evaluado. \textbf{Datos de
+la observación} despliega el estándar Wi-Fi, la autenticación, la fecha observada, la fecha
+guardada y el origen. Si llegó una medición después de la última auditoría, el nivel se marca
+como una evaluación anterior; una red sin auditoría muestra \textbf{Sin evaluar}.
+
+La señal puede aparecer como porcentaje, dBm o ambas; la interfaz no convierte entre ambas
+medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles:
+no se agregan datos simulados en el modo local.
+\capturapendiente{Vista de Inventario con las fichas de radios y los datos de la observación.}
+
+\section{Autorización por radio}
+La evaluación de un radio requiere un permiso vigente. Para registrarlo:
+\begin{enumerate}[leftmargin=1.6em]
+  \item En Inventario, pulsa \textbf{Seleccionar radio}.
+  \item En \textbf{Autorización}, escribe el nombre del operador que declara el permiso.
+  \item Indica una vigencia entre 1 y 1440 minutos.
+  \item Marca la confirmación de propiedad y permiso.
+  \item Pulsa \textbf{Registrar permiso}.
+\end{enumerate}
+El permiso se vincula al \texttt{assetId}, al alcance \texttt{configurationAssessment} y a su
+fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no
+habilita otros radios.
+
+En el modo instalable, el auditor jefe registra el permiso con una herramienta local privada;
+la pantalla pide únicamente el ID del permiso y consulta su vigencia, y nunca solicita la
+credencial del jefe. Sin política firmada, el backend de ese modo no arranca.
+\capturapendiente{Pantalla de Autorización por radio con la confirmación de propiedad.}
+
+\section{Evaluación de seguridad}
+En \textbf{Evaluación} selecciona el radio y pulsa \textbf{Evaluar con permiso registrado}. La
+clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones provienen
+del backend. El estado \textbf{Completada} (\texttt{completed} en el registro TXT) indica que la
+evaluación terminó; no significa que la red sea segura.
+
+La pantalla presenta primero el nivel, el motivo y la acción recomendada. \textbf{Ver evidencia
+y límites} muestra la regla, la versión y las limitaciones técnicas. En el modo instalable, el
+auditor jefe registra las reglas con sus recomendaciones y limitaciones antes del arranque, y
+sus cambios quedan versionados en las nuevas auditorías.
+\begin{nota}
+Esta versión de la interfaz solo evalúa metadatos de configuración. No ofrece captura
+inalámbrica, pruebas activas ni cancelación; los permisos de alcance controlado no ejecutan
+esas operaciones desde la interfaz.
+\end{nota}
+
+\section{Historial y detalle de auditorías}
+Abre \textbf{Historial de auditorías} para consultar la lista cronológica de registros
+persistidos por el backend. \textbf{Ver resultado} abre el detalle de cada auditoría, con la
+operación, la duración, el resultado, las recomendaciones y las limitaciones del momento de la
+evaluación. Para verificar la persistencia, actualiza la página o reinicia el frontend local y
+vuelve a abrir el historial: una auditoría completada se mantiene porque se guarda en la base
+local del backend, no en el navegador.
+
+Para descargar un registro, abre \textbf{Ver resultado} de la auditoría elegida y pulsa
+\textbf{Descargar registro TXT}. El archivo incluye una referencia SHA-256 del ID de auditoría
+y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión,
+hallazgos, recomendaciones y limitaciones; al final contiene eventos con fecha ISO 8601 UTC. El
+nombre del archivo incorpora la referencia de auditoría para distinguir descargas.
+
+\textbf{Vista de impresión / PDF} abre el informe de esa misma auditoría. Pulsa \textbf{Imprimir
+o guardar como PDF} y elige el destino en el diálogo del navegador; usa \textbf{Cerrar} o Escape
+para volver al detalle. Ambos formatos se basan en metadatos de configuración y omiten el SSID,
+el identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
+\begin{nota}[Privacidad]
+El alias es un seudónimo, no una anonimización irreversible: si el identificador original es
+predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco
+garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
+\end{nota}
+En móvil o tablet, el botón de tres líneas muestra el panel lateral y el historial se presenta
+en tarjetas.
+\capturapendiente{Vista de impresión del informe ejecutivo con datos sintéticos.}
+
+\section{Alertas de AP sospechoso}
+Abre \textbf{Alertas} para consultar los indicios de punto de acceso sospechoso. Introduce un
+\texttt{assetId} y pulsa \textbf{Consultar alertas} para filtrar por radio, o déjalo vacío para
+todos. Cada alerta muestra una referencia pública \texttt{radioRef}, la fecha observada, el
+nivel, el puntaje, los indicadores, la explicación y las limitaciones. Las etiquetas
+\textbf{Revisar} (\texttt{review}) y \textbf{Sospechosa} (\texttt{suspicious}) son indicios para
+revisión humana: \emph{no} confirman suplantación. La pantalla distingue carga, lista vacía y
+error, y permite reintentar; el navegador no recibe el token del backend.
+
+\textbf{Referencia y limitaciones} abre el alias público del radio y el contexto para
+interpretar la alerta. Para volver a ver todos los registros, borra el identificador y pulsa
+\textbf{Consultar alertas}.
+\capturapendiente{Filtro de alertas aplicado, con una alerta sospechosa y una de revisión.}
+
+\section{Diccionarios y alcances de la API}
+La API local autenticada permite crear y consultar diccionarios de ensayo con
+\texttt{POST /api/v1/dictionaries?name=...}, \texttt{GET /api/v1/dictionaries} y
+\texttt{GET /api/v1/dictionaries/\{id\}}; \texttt{DELETE /api/v1/dictionaries/\{id\}} retira el
+contenido y conserva los metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y
+1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica:
+los respaldos y archivos SQLite/WAL pueden conservar restos.
+
+La API admite los alcances \texttt{passiveDiscovery}, \texttt{configurationAssessment},
+\texttt{controlledCapture} y \texttt{controlledCredentialTest}. El primero puede registrarse
+antes de la observación; los demás requieren un radio existente. La interfaz local solo registra
+permisos \texttt{configurationAssessment}; conceder un alcance no inicia ninguna operación.
+
+\section{Solución de Problemas}
+\subsection{Mensajes comunes}
+\begin{longtable}{p{3.6cm} p{5.2cm} p{5.2cm}}
+\toprule
+\textbf{Mensaje} & \textbf{Qué significa} & \textbf{Acción recomendada} \\
+\midrule
+\endhead
+No hay redes disponibles & El backend respondió con una lista vacía. & Registra una observación autorizada o confirma el entorno seleccionado. \\
+\addlinespace
+API SIN CONEXIÓN & No se pudo llegar al proxy o backend local. & Inicia el backend y el proxy; luego pulsa Actualizar. \\
+\addlinespace
+El permiso no es válido & El permiso falta, venció, fue revocado o pertenece a otro radio o alcance. & Registra un permiso válido para el radio seleccionado. \\
+\addlinespace
+Origen no permitido & La solicitud no vino del frontend local autorizado. & Usa \texttt{http://127.0.0.1:8765}; no publiques el backend local. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Limitaciones conocidas}
+\begin{itemize}[leftmargin=1.4em]
+  \item La interfaz local aún no gestiona diccionarios ni alcances controlados; esas
+        operaciones se realizan por API.
+  \item Los datos sintéticos sirven para verificar la integración y no demuestran una
+        medición de campo.
+  \item No se guardan secretos, tokens, contraseñas, MAC, BSSID ni direcciones IP en las
+        evidencias compartidas.
+\end{itemize}
+
+\end{document}
