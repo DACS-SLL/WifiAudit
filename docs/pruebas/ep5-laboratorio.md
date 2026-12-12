@@ -119,3 +119,22 @@ Apaga el AP de prueba y revierte el canal. Para cerrar RF09 hace falta: al menos
 un falso positivo documentado. Con eso, actualiza RF09 en
 [la matriz de aceptación](aceptacion.md) y cierra el issue #12. Las pruebas automatizadas
 (`tests/test_suspicious_ap.py`) verifican la regla; esta corrida aporta la evidencia de campo.
+
+## Evidencia de campo (12/12/2026)
+
+Equipo Windows (Intel AX211), escaneo `netsh`, sin modo monitor. Escenario propio y
+autorizado: el "AP sospechoso" fue un hotspot Android propio anunciando el SSID del router.
+Solo datos saneados (`radioRef` derivado con sal local; sin SSID, BSSID, contraseña ni sal).
+
+| Momento | Nivel · score · radioRef | Indicadores | Interpretación |
+| --- | --- | --- | --- |
+| Base (solo router) | — | — | `/alerts` vacío |
+| Hotspot encendido | `suspicious` · 100 · `radio-b137371ab9ce` | `unknownRadioForAuthorizedSsid`, `securityDowngrade`, `cipherMismatch`, `unexpectedChannel` | AP sospechoso real (hotspot abierto en 2.4 GHz anunciando el SSID autorizado) |
+| Misma corrida | `review` · 50 · `radio-012b4efdb6e4` | `unknownRadioForAuthorizedSsid`, `unexpectedChannel` | Falso positivo: radio de 2.4 GHz del propio router (la autorización solo listaba el BSSID de 5 GHz) |
+| Hotspot apagado | sin alertas nuevas | — | Control de sobre-reacción: al retirar el radio sospechoso, cesa la alerta |
+
+Resultado: **RF09 validado en campo** — detección de un AP sospechoso con indicadores
+explicables, un falso positivo marcado como `review` para revisión humana, y cese de alertas
+al retirar el radio sospechoso. Nota operativa: con el adaptador conectado en 5 GHz, `netsh`
+puede devolver un escaneo parcial (solo ese canal); conviene forzar un escaneo fresco y
+confirmar que la banda de 2.4 GHz aparece antes de concluir.
