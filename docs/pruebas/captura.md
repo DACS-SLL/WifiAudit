@@ -164,6 +164,8 @@ candidato; solo informa si hubo recuperación y el `secretRef` (SHA-256), nunca 
 ```
 
 El resultado público del trabajo no incluye SSID, BSSID, MAC ni la contraseña recuperada.
+Para la corrida de campo completa (capturar el handshake con un adaptador USB en modo
+monitor, extraerlo y ejecutar la prueba) sigue la [guía RF06](rf06-laboratorio.md).
 
 ## Límites
 
