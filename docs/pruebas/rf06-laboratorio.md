@@ -3,92 +3,123 @@
 Guía para cerrar RF06: capturar un handshake WPA2 **propio** conservando el archivo,
 extraerlo a `handshake.json` y ejecutar la prueba de diccionario, que registra en `/jobs`
 solo **tiempo y resultado** (nunca la contraseña). Escenario propio y autorizado
-(`controlledCredentialTest`). El motor y `/jobs` ya existen y están probados; aquí se corre
-en campo con tu adaptador USB en modo monitor.
+(`controlledCredentialTest`). El motor, el extractor y `/jobs` ya existen y están probados.
 
-> A diferencia de EP4, aquí **se conserva el pcapng** para poder derivar el PMK/MIC. El
-> `handshake.json` resultante tiene SSID, direcciones y nonces reales: es local y privado,
-> no va a Git ni a ningún chat.
+Hay **dos formas de capturar**, las dos en Linux (Ubuntu):
+
+- **Método B — sin adaptador especial (modo gestionado):** la propia laptop es el cliente y
+  captura su **propio** handshake al reconectarse. No necesita modo monitor; funciona con la
+  tarjeta integrada. Es el camino más fiable; empieza por aquí.
+- **Método A — con el adaptador USB (modo monitor):** el USB observa y captura el handshake
+  de **otro** equipo propio (tu teléfono). Requiere que el adaptador soporte modo monitor.
+
+> En ambos se **conserva el pcapng** para derivar el PMK/MIC. El `handshake.json` resultante
+> tiene SSID, direcciones y nonces reales: es local y privado, no va a Git ni a ningún chat.
 
 ## Reglas que no se rompen
 
-- Solo tu router y tu cliente propios. No se inyecta ni se desautentica a nadie: la captura
-  es pasiva y el handshake se provoca reconectando **tu propio** cliente.
-- No pegues SSID, BSSID, MAC, contraseña ni el `handshake.json` en el chat. De la prueba
-  solo sale evidencia saneada: `recovered`, `elapsedMs`, intentos y `secretRef` (SHA-256).
+- Solo tu router y tu cliente propios. La captura es pasiva; el handshake se provoca
+  reconectando tu propio cliente. Nada de inyección ni desautenticación.
+- No pegues SSID, BSSID, MAC, contraseña ni el `handshake.json` en el chat. De la prueba solo
+  sale evidencia saneada: `recovered`, `elapsedMs`, intentos y `secretRef` (SHA-256).
 - Borra el pcapng y el `handshake.json` al terminar.
 
-## 0. ¿El adaptador USB sirve? (lo primero)
+---
 
-En Ubuntu, conecta el adaptador e identifícalo:
+## Método B — sin adaptador (la laptop como cliente, modo gestionado)
 
-```bash
-iw dev                 # anota la interfaz nueva, p. ej. wlan1, y su phy (phyN)
-iw phy phy1 info | sed -n '/Supported interface modes/,/valid interface combinations/p'
-```
+La tarjeta integrada queda en modo normal (gestionado); capturas tu propio intercambio EAPOL,
+que en Linux llega como tramas Ethernet.
 
-En «Supported interface modes» debe aparecer **`* monitor`**. Si no aparece, ese adaptador
-no sirve para la opción monitor y habría que probar otro chipset. Si aparece, continúa.
+1. Conéctate a tu router con la tarjeta integrada (p. ej. `wlp2s0`) y confirma la interfaz con
+   `iw dev`.
+2. Inicia la captura filtrando solo EAPOL (válido en modo gestionado):
 
-## 1. Poner el adaptador en modo monitor
+   ```bash
+   sudo dumpcap -i wlp2s0 -f "ether proto 0x888e" -a duration:90 -w /tmp/hs.pcapng
+   ```
 
-Sustituye `wlan1`/`phy1` y el canal por los tuyos (el canal de 5 GHz de tu router, p. ej. 36):
+3. Mientras corre, fuerza un nuevo handshake reconectando **esta** PC, en otra terminal:
 
-```bash
-CANAL=36
-sudo ip link set wlan1 down
-sudo iw dev wlan1 set type monitor
-sudo ip link set wlan1 up
-sudo iw dev wlan1 set channel "$CANAL"
-iw dev wlan1 info      # confirma type monitor y el canal
-```
+   ```bash
+   nmcli dev disconnect wlp2s0 && sleep 2 && nmcli dev connect wlp2s0
+   ```
 
-## 2. Capturar el handshake (conservando el archivo)
+4. Confirma que capturaste el handshake:
 
-Captura corta en ese canal y, mientras corre, **reconecta tu propio cliente** (apaga y
-enciende el WiFi del teléfono) para provocar el four-way handshake:
+   ```bash
+   tshark -r /tmp/hs.pcapng -Y eapol -T fields -e wlan_rsna_eapol.keydes.msgnr | sort | uniq -c
+   ```
 
-```bash
-sudo dumpcap -i wlan1 -a duration:90 -w /tmp/hs.pcapng
-```
+   Deben verse al menos los mensajes **1 y 2**. Continúa en «Extraer y probar».
 
-No se usa filtro BPF porque en modo monitor las tramas son 802.11; el archivo es temporal,
-local y se borra al final. Confirma que capturaste el handshake:
+---
 
-```bash
-tshark -r /tmp/hs.pcapng -Y eapol -T fields -e wlan_rsna_eapol.keydes.msgnr | sort | uniq -c
-```
+## Método A — con el adaptador USB en modo monitor
 
-Debes ver al menos los mensajes **1 y 2** (idealmente 1–4). Si no aparecen, repite la
-reconexión; asegúrate de que el canal coincide y el cliente se asocia durante la captura.
+El TL-WN422G es **solo 2.4 GHz**: captura en el canal de 2.4 GHz de tu router (el escaneo de
+EP5 mostró tu router también en **canal 1**) y asegúrate de que el teléfono esté conectado a
+esa banda durante la captura.
 
-## 3. Extraer el handshake a JSON
+1. **¿El adaptador sirve?** Conéctalo e identifícalo:
 
-```bash
-.venv/bin/python -m scripts.lab_handshake_extract --capture /tmp/hs.pcapng --ssid '<TU_SSID>' --out handshake.json
-```
+   ```bash
+   lsusb                                   # v2 = Atheros AR9271 (0cf3:1006, driver ath9k_htc); v1 = ZyDAS, no sirve
+   iw dev                                  # anota la interfaz nueva y su phy (phyN)
+   iw phy phy1 info | sed -n '/Supported interface modes/,/Band/p'
+   ```
 
-El SSID lo escribes tú (queda solo en el archivo local). El extractor toma del pcapng las
-direcciones, los nonces, el MIC y la trama EAPOL (con el MIC a ceros) y escribe
-`handshake.json`. Si dice que no encontró el mensaje 2, vuelve al paso 2.
+   En «Supported interface modes» debe aparecer **`* monitor`**. Si no, usa el Método B.
 
-## 4. Ejecutar la prueba de diccionario
+2. Pon el adaptador en modo monitor en el canal 2.4 GHz del router (p. ej. 1):
 
-Usa un diccionario local (UTF-8). Para **validar el pipeline**, incluye tu propia frase de
-acceso en la lista: si sale `recovered: true`, RF06 quedó demostrado de extremo a extremo.
+   ```bash
+   CANAL=1
+   sudo ip link set wlan1 down
+   sudo iw dev wlan1 set type monitor
+   sudo ip link set wlan1 up
+   sudo iw dev wlan1 set channel "$CANAL"
+   iw dev wlan1 info
+   ```
 
-```bash
-.venv/bin/python -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt           # comprobación previa
-.venv/bin/python -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt --execute  # ejecuta y registra
-```
+3. Captura (sin filtro BPF, porque en monitor las tramas son 802.11) y reconecta el teléfono a
+   la banda de 2.4 GHz mientras corre:
 
-El ejecutor levanta una API temporal en loopback, confirma el permiso
-`controlledCredentialTest`, corre la recuperación y registra en `/jobs` un resultado
-saneado. Te pedirá, solo en tu terminal: `assetId`, tu nombre, el `referenceId` de la
-captura y `AUTORIZO`. Imprime `recovered`, `attempts`, `entriesTested`, `elapsedMs` y
-`secretRef`; **nunca la contraseña**.
+   ```bash
+   sudo dumpcap -i wlan1 -a duration:90 -w /tmp/hs.pcapng
+   ```
 
-## 5. Interpretar y registrar
+4. Confirma el handshake igual que en el Método B (paso 4).
+
+---
+
+## Extraer y probar (común a ambos métodos)
+
+5. Extrae el handshake a JSON (el extractor entiende capturas monitor y gestionadas):
+
+   ```bash
+   .venv/bin/python -m scripts.lab_handshake_extract --capture /tmp/hs.pcapng --ssid '<TU_SSID>' --out handshake.json
+   ```
+
+   El SSID lo escribes tú (queda solo en el archivo local). Si dice que no encontró el mensaje
+   2, vuelve a capturar.
+
+6. Ejecuta la prueba de diccionario con un diccionario local (UTF-8). Para **validar el
+   pipeline**, incluye tu propia frase en la lista: `recovered: true` lo confirma de extremo a
+   extremo.
+
+   ```bash
+   .venv/bin/python -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt            # comprobación previa
+   .venv/bin/python -m scripts.lab_credential_test --capture handshake.json --dictionary lista.txt --execute   # ejecuta y registra
+   ```
+
+   El ejecutor levanta una API temporal en loopback, confirma el permiso
+   `controlledCredentialTest`, corre la recuperación y registra en `/jobs` un resultado
+   saneado. Te pedirá, solo en tu terminal: `assetId`, tu nombre, un `referenceId` de la
+   captura y `AUTORIZO`. Imprime `recovered`, `attempts`, `entriesTested`, `elapsedMs` y
+   `secretRef`; **nunca la contraseña**.
+
+## Interpretar y registrar
 
 | Resultado | Qué significa |
 | --- | --- |
@@ -96,18 +127,20 @@ captura y `AUTORIZO`. Imprime `recovered`, `attempts`, `entriesTested`, `elapsed
 | `completed` · `recovered: false` | Diccionario agotado sin coincidencia; el pipeline funcionó |
 | `failed` / `timedOut` | Sin recuperación; revisa `errorCode` y el handshake |
 
-Registra, **sin datos privados**: fecha, equipo y adaptador USB (chipset/driver), canal,
-`status`, `recovered`, `attempts`, `entriesTested`, `elapsedMs`, `secretRef` y el commit.
-Guarda la nota fuera de Git (p. ej. `D:\Ciber\revision-daniel`).
+Registra, **sin datos privados**: fecha, método (A/B), equipo y adaptador (chipset/driver),
+canal, `status`, `recovered`, `attempts`, `entriesTested`, `elapsedMs`, `secretRef` y el
+commit. Guarda la nota fuera de Git (p. ej. `D:\Ciber\revision-daniel`).
 
-## 6. Restaurar y limpiar
+## Restaurar y limpiar
 
 ```bash
+# Método A: devolver el adaptador a modo gestionado
 sudo iw dev wlan1 set type managed
+# Ambos: borrar los archivos locales con datos reales
 shred -u /tmp/hs.pcapng handshake.json 2>/dev/null || rm -f /tmp/hs.pcapng handshake.json
 ```
 
-Con un `recovered: true` contra tu propio handshake, RF06 queda demostrado en campo y la
-prueba de diccionario (`tests/test_credential_test.py`, `tests/test_lab_handshake_extract.py`)
-respalda la lógica. Si el adaptador no entra en modo monitor o no aparece el mensaje 2, anota
-el punto exacto que bloqueó y qué adaptador se usó.
+Con un `recovered: true` contra tu propio handshake (por cualquiera de los dos métodos), RF06
+queda demostrado en campo; las pruebas automatizadas (`tests/test_credential_test.py`,
+`tests/test_lab_handshake_extract.py`) respaldan la lógica. Si el adaptador no entra en modo
+monitor o no aparece el mensaje 2, anota el punto exacto y qué método/adaptador usaste.

@@ -72,5 +72,23 @@ def test_parse_packets_computes_mic_offset_from_raw_positions():
     assert parsed["mic"] == mic.hex() and parsed["nonce"] == SNONCE.hex()
 
 
+def test_parse_packets_reads_ethernet_managed_capture():
+    _, mic, _, m2 = _real_handshake()
+    eapol_hex = m2["eapol"]
+    eapol_pos, mic_pos = 14, 14 + MIC_OFFSET  # trama Ethernet: EAPOL tras los 14 bytes de cabecera
+    packet = {"_source": {"layers": {
+        "eth": {"eth.src": "02:00:00:00:bb:02", "eth.dst": "02:00:00:00:aa:01"},
+        "eapol_raw": [eapol_hex, eapol_pos, len(eapol_hex) // 2, 0, 0],
+        "wlan_rsna_eapol": {
+            "wlan_rsna_eapol.keydes.key_info_raw": ["010a", 18, 2, 0, 0],
+            "wlan_rsna_eapol.keydes.nonce_raw": [SNONCE.hex(), 27, 32, 0, 0],
+            "wlan_rsna_eapol.keydes.mic_raw": [mic.hex(), mic_pos, 16, 0, 0],
+        },
+    }}}
+    [parsed] = parse_packets([packet])
+    assert parsed["ta"] == CLIENT.hex() and parsed["ra"] == AP.hex()
+    assert parsed["mic_offset"] == MIC_OFFSET and parsed["mic"] == mic.hex()
+
+
 def test_parse_packets_skips_non_handshake_frames():
     assert parse_packets([{"_source": {"layers": {"wlan": {"wlan.ta": "02:00:00:00:bb:02"}}}}]) == []

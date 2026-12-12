@@ -133,8 +133,9 @@ def parse_packets(packets: list) -> list[dict]:
         mic = _first_raw(layers, "keydes.mic")
         nonce = _first_raw(layers, "keydes.nonce")
         key_info = _first_raw(layers, "keydes.key_info")
-        ta = _first_val(layers, "wlan.ta") or _first_val(layers, "wlan.sa")
-        ra = _first_val(layers, "wlan.ra") or _first_val(layers, "wlan.da")
+        # Monitor: tramas 802.11 (wlan.ta/ra). Gestionado: tramas Ethernet (eth.src/dst).
+        ta = _first_val(layers, "wlan.ta") or _first_val(layers, "wlan.sa") or _first_val(layers, "eth.src")
+        ra = _first_val(layers, "wlan.ra") or _first_val(layers, "wlan.da") or _first_val(layers, "eth.dst")
         if not all((eapol, mic, nonce, key_info, ta, ra)):
             continue
         messages.append({
