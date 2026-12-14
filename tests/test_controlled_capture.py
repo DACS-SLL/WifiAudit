@@ -287,6 +287,43 @@ def test_tshark_rejects_messages_from_different_replay_counter_groups(tmp_path):
         artifact = analyzer.analyze(capture_request(), tmp_path / "capture.pcapng")
     with pytest.raises(CaptureValidationError):
         validate_capture_artifact(capture_request(), artifact)
+    assert analyzer.diagnostics == {
+        "eapolFrames": 4, "matchingFrames": 4, "parsedFrames": 4,
+        "messageNumbers": [1, 2, 3, 4], "integrity": "secuenciaNoCoherente",
+    }
+    assert "02:00:00" not in str(analyzer.diagnostics)
+
+
+def test_tshark_diagnostics_separate_unrelated_and_incomplete_frames(tmp_path):
+    packets = [
+        {"_source": {"layers": {
+            "wlan.ra": "02:00:00:00:00:09",
+            "wlan.ta": "02:00:00:00:00:08",
+            "wlan_rsna_eapol.keydes.msgnr": "1",
+            "wlan_rsna_eapol.keydes.replay_counter": "10",
+        }}},
+        {"_source": {"layers": {
+            "wlan.ra": "02:00:00:00:00:01",
+            "wlan.ta": "02:00:00:00:00:02",
+            "wlan_rsna_eapol.keydes.msgnr": "1",
+            "wlan_rsna_eapol.keydes.replay_counter": "10",
+        }}},
+        {"_source": {"layers": {
+            "wlan.ra": "02:00:00:00:00:01",
+            "wlan.ta": "02:00:00:00:00:02",
+            "wlan_rsna_eapol.keydes.msgnr": "2",
+        }}},
+    ]
+    analyzer = TsharkEapolAnalyzer("definitely-missing-tshark")
+    analyzer.executable = "tshark"
+    completed = subprocess.CompletedProcess(args=[], returncode=0,
+                                            stdout=json.dumps(packets).encode())
+    with patch("motor_wifi.controlled_capture.subprocess.run", return_value=completed):
+        analyzer.analyze(capture_request(), tmp_path / "capture.pcapng")
+    assert analyzer.diagnostics == {
+        "eapolFrames": 3, "matchingFrames": 2, "parsedFrames": 1,
+        "messageNumbers": [1], "integrity": "menosDeCuatroMensajesValidos",
+    }
 
 
 def test_only_one_active_job_per_asset(tmp_path):
@@ -321,3 +358,25 @@ def test_pcapng_packet_counter_rejects_empty_or_truncated_data():
     assert count_pcapng_packets(pcapng_with_packets(4)) == 4
     with pytest.raises(Exception):
         count_pcapng_packets(b"")
+
+
+def test_managed_mode_uses_ethertype_filter_and_monitor_mode_omits_it():
+    managed = DumpcapEapolProvider("wlp2s0", link_mode="managed")
+    monitor = DumpcapEapolProvider("mon0", link_mode="monitor")
+    assert managed.capture_filter == "ether proto 0x888e"
+    assert monitor.capture_filter == ""
+
+
+def test_invalid_link_mode_is_rejected():
+    with pytest.raises(CaptureValidationError):
+        DumpcapEapolProvider("mon0", link_mode="promiscuous")
+
+
+def test_provider_diagnosis_names_first_failing_stage():
+    diagnose = DumpcapEapolProvider._diagnose
+    assert diagnose(0, {}) == "sinPaquetesCapturados"
+    assert diagnose(12, {"eapolFrames": 0}) == "sinTramasEapol"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 0}) == "sinTramasDelParAutorizado"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 3, "parsedFrames": 2}) == "intercambioIncompleto"
+    assert diagnose(12, {"eapolFrames": 5, "matchingFrames": 4, "parsedFrames": 4,
+                         "integrity": "intercambioCompleto"}) == "intercambioCompleto"

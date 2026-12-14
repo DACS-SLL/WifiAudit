@@ -25,10 +25,15 @@ with tempfile.TemporaryDirectory() as tmp:
    for i in (1,2):
     page.locator(f'[data-live="select"][data-id="lab-radio-0{i}"]').click();page.locator('#live-actor').fill('Operador sintetico');page.locator('#live-consent').check();page.get_by_role('button',name='Registrar permiso').click();page.get_by_role('button',name='Evaluar con permiso registrado').click();page.get_by_text('Evaluación registrada por el backend.').wait_for();page.locator('[data-module="inventario"]').click()
    audits=requests.get(api+'/audits',headers=headers).json()['items'];assert len(audits)==2
-   page.reload();page.locator('[data-module="auditorias"]').click();page.locator('[data-live="download-report"]').first.wait_for(); assert page.locator('[data-live="download-report"]').count()==2
+   page.reload()
+   page.locator('[data-module="auditorias"]').click()
+   page.locator('.history-table [data-live="open-audit"]').first.wait_for()
+   assert page.locator('.history-table [data-live="open-audit"]').count() == 2
    names=[]
    for audit in audits:
-    with page.expect_download() as info: page.locator('[data-live="download-report"]').filter(has_not_text='zzz').locator('..').filter(has_text=audit['id']).get_by_role('button',name='Descargar informe').click()
+    page.locator(f'.history-table [data-live="open-audit"][data-id="{audit["id"]}"]').click()
+    with page.expect_download() as info:
+     page.get_by_role('button', name='Descargar registro TXT').click()
     download=info.value; content=Path(download.path()).read_text(encoding='utf-8');digest=hashlib.sha256(audit['id'].encode()).hexdigest();assert digest in download.suggested_filename and digest in content;names.append(download.suggested_filename)
    assert len(set(names))==2
    browser.close()

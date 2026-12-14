@@ -1,65 +1,95 @@
 (() => {
   const api = window.WifiAuditApi;
-  const state = { module: "inventario", inventory: [], audits: [], permissions: new Map(), selected: null, error: "", loading: true, alerts: [], alertLoading: false, alertError: "", alertFilter: "", alertRequest: 0 };
+  const state = { module: "inventario", inventory: [], audits: [], permissions: new Map(), selected: null, error: "", loading: true, alerts: [], alertLoading: false, alertError: "", alertFilter: "", alertRequest: 0, alertsLoaded: false, policy: null, openAudit: null };
   const names = { dashboard: "Dashboard", inventario: "Inventario", autorizacion: "Autorización", evaluacion: "Evaluación de seguridad", resultados: "Resultados", alertas: "Alertas", auditorias: "Historial de auditorías" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const current = () => state.inventory.find(item => item.assetId === state.selected);
   const date = value => value ? new Date(value).toLocaleString("es-PE") : "No disponible";
   const signal = item => [item.signalPercent == null ? "" : `${item.signalPercent} %`, item.signalDbm == null ? "" : `${item.signalDbm} dBm`].filter(Boolean).join(" · ") || "No medida";
   const selectedOptions = () => state.inventory.map(item => `<option value="${esc(item.assetId)}" ${item.assetId === state.selected ? "selected" : ""}>${esc(item.ssid)} · ${esc(item.assetId)}</option>`).join("");
-  const result = audit => `<article class="card"><h3>Auditoría ${esc(audit.id)}</h3><p>Radio: ${esc(audit.assetId)} · ${esc(date(audit.startedAt))} · Estado: ${esc(audit.status)}</p><p><b>Nivel:</b> ${esc(audit.result?.level || "No disponible")} · <b>Regla:</b> ${esc(audit.result?.ruleId || "—")} · Versión: ${esc(audit.result?.rulesVersion || "—")}</p><p>${esc(audit.result?.explanation || "Sin explicación")}</p><h4>Recomendaciones</h4><ul>${(audit.result?.recommendations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><h4>Limitaciones</h4><ul>${(audit.result?.limitations || []).map(item => `<li>${esc(item)}</li>`).join("")}</ul><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar informe</button></article>`;
+  const levelLabel = level => ({ highRisk: "Riesgo alto", review: "Requiere revisión", unknown: "Sin datos suficientes", notApplicable: "No aplica" }[level] || "Sin evaluar");
+  const auditStatus = status => ({ completed: "Completada", failed: "Fallida", cancelled: "Cancelada", timedOut: "Tiempo agotado", running: "En curso", pending: "Pendiente" }[status] || status || "Desconocido");
+  const levelClass = level => ({ highRisk: "risk-high", review: "risk-review", unknown: "risk-unknown", notApplicable: "risk-na" }[level] || "risk-unknown");
+  const latestAudit = assetId => state.audits.find(audit => audit.assetId === assetId && audit.operation === "configurationAssessment");
+  const auditIsCurrent = (audit, item) => !item?.observedAt || !audit?.networkSnapshot?.observedAt || new Date(audit.networkSnapshot.observedAt) >= new Date(item.observedAt);
+  const risk = (level, suffix = "") => `<span class="risk-tag ${levelClass(level)}">${esc(levelLabel(level))}${suffix ? ` · ${esc(suffix)}` : ""}</span>`;
+  const detailList = (title, entries) => `<div class="finding-list"><h4>${title}</h4><ul>${entries.map(entry => `<li>${esc(entry)}</li>`).join("")}</ul></div>`;
+  const result = audit => `<article class="assessment card"><div class="assessment-head"><div><p class="eyebrow">EVALUACIÓN REGISTRADA</p><h3>${esc(audit.assetId)}</h3><p class="mini">${esc(date(audit.startedAt))} · ${esc(auditStatus(audit.status))} · ${esc(Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "Duración no disponible")}</p></div>${risk(audit.result?.level)}</div><p class="assessment-explanation">${esc(audit.result?.explanation || "Sin explicación")}</p>${detailList("Qué hacer", audit.result?.recommendations || [])}<details class="assessment-details"><summary>Ver evidencia y límites</summary><p>Operación ${esc(audit.operation)} · regla ${esc(audit.result?.ruleId || "—")} · versión ${esc(audit.result?.rulesVersion || "—")}</p>${detailList("Limitaciones", audit.result?.limitations || [])}</details><div class="assessment-actions"><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar registro TXT</button><button class="button secondary" data-live="print-report" data-id="${esc(audit.id)}">Vista de impresión / PDF</button></div></article>`;
+  const redact = (audit, value) => {
+    let text = String(value ?? "No disponible");
+    for (const sensitive of [audit.assetId, audit.authorizationId, audit.networkSnapshot?.ssid]) {
+      if (sensitive && String(sensitive).length >= 3) text = text.split(String(sensitive)).join("[dato omitido]");
+    }
+    return text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[dato omitido]")
+      .replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, "[dato omitido]")
+      .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[dato omitido]")
+      .replace(/\b(?:contraseña|password|token|clave|credential|credencial)\s*[:=]\s*\S+/gi, "[dato omitido]");
+  };
+  const digest = async value => {
+    const bytes = new TextEncoder().encode(String(value));
+    const hash = await crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+  };
   async function downloadReport(audit) {
-    const digest = async value => {
-      const bytes = new TextEncoder().encode(String(value));
-      const hash = await crypto.subtle.digest("SHA-256", bytes);
-      return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
-    };
     const auditRef = await digest(audit.id);
     const radioRef = await digest(audit.assetId);
-    const clean = value => {
-      let text = String(value ?? "No disponible");
-      for (const sensitive of [audit.assetId, audit.authorizationId, audit.networkSnapshot?.ssid]) {
-        if (sensitive && String(sensitive).length >= 3) text = text.split(String(sensitive)).join("[dato omitido]");
-      }
-      return text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[dato omitido]")
-        .replace(/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, "[dato omitido]")
-        .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[dato omitido]")
-        .replace(/\b(?:contraseña|password|token|clave|credential|credencial)\s*[:=]\s*\S+/gi, "[dato omitido]");
-    };
+    const clean = value => redact(audit, value);
     const lines = ["WiFiAudit — Informe de evaluación", `Referencia de auditoría (SHA-256 del ID): ${auditRef}`, `Alias del radio (SHA-256 del ID): ${radioRef}`, `Alcance: ${clean(audit.operation)}`, `Inicio: ${clean(date(audit.startedAt))}`, `Fin: ${clean(date(audit.finishedAt))}`, `Duración: ${Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "No disponible"}`, `Estado: ${clean(audit.status)}`, `Regla: ${clean(audit.result?.ruleId)}`, `Versión de reglas: ${clean(audit.result?.rulesVersion)}`, "Evidencia: metadatos de configuración; sin captura inalámbrica.", "", "Hallazgos:", `Nivel: ${clean(audit.result?.level)}`, `Resultado: ${clean(audit.result?.explanation)}`, "", "Recomendaciones:", ...(audit.result?.recommendations || []).map(x => `- ${clean(x)}`), "", "Limitaciones:", ...(audit.result?.limitations || []).map(x => `- ${clean(x)}`)];
+    const log = (time, event, value) => `${time ? new Date(time).toISOString() : new Date().toISOString()} INFO event=${event} auditRef=${auditRef} radioRef=${radioRef} value=${JSON.stringify(clean(value))}`;
+    if (audit.networkSnapshot?.source === "synthetic") lines.push("", "Origen: datos sintéticos de demostración.");
+    lines.push("", "Registro de eventos (UTC, ISO 8601):", log(audit.startedAt, "audit.started", audit.operation), log(audit.finishedAt, "audit.finished", audit.status), log(audit.finishedAt, "assessment.result", audit.result?.explanation));
     const url = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"}));
     const link = document.createElement("a"); link.href = url; link.download = `wifiaudit-informe-${auditRef}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  async function printExecutiveReport(audit) {
+    const auditRef = await digest(audit.id);
+    const radioRef = await digest(audit.assetId);
+    const safe = value => esc(redact(audit, value));
+    const list = entries => `<ul>${entries.map(value => `<li>${safe(value)}</li>`).join("")}</ul>`;
+    document.getElementById("modal-root").innerHTML = `<dialog class="executive-backdrop" aria-label="Informe ejecutivo"><div class="executive-shell"><div class="executive-tools"><button class="button secondary" data-live="close-executive" autofocus>Cerrar</button><button class="button" data-live="print-executive">Imprimir o guardar como PDF</button></div><article class="executive-report"><p class="eyebrow">WIFIAUDIT · INFORME EJECUTIVO</p><h1>Evaluación de configuración WiFi</h1>${audit.networkSnapshot?.source === "synthetic" ? "<p>Datos sintéticos de demostración.</p>" : ""}<p class="mini">Referencia de auditoría: ${auditRef}</p><div class="executive-hero"><p class="eyebrow">RESULTADO</p><h2>${safe(levelLabel(audit.result?.level))}</h2><p>${safe(audit.result?.explanation)}</p></div><div class="executive-grid"><div><b>Radio (alias)</b><span>${radioRef}</span></div><div><b>Estado</b><span>${safe(auditStatus(audit.status))}</span></div><div><b>Inicio</b><span>${safe(date(audit.startedAt))}</span></div><div><b>Duración</b><span>${safe(Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "No disponible")}</span></div></div><h2>Acciones recomendadas</h2>${list(audit.result?.recommendations || [])}<h2>Alcance y límites</h2><p>Esta evaluación utiliza metadatos de configuración; no acredita captura inalámbrica ni fortaleza de contraseña.</p>${list(audit.result?.limitations || [])}<p class="mini">Regla ${safe(audit.result?.ruleId)} · versión ${safe(audit.result?.rulesVersion)}. Generado para revisión humana.</p></article></div></dialog>`;
+    const dialog = document.getElementById("modal-root").querySelector("dialog");
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    dialog.showModal();
+  }
 
   function dashboard() {
-    return `<h2>Backend local</h2><p class="lead">Datos recibidos de la API local. Este panel no realiza captura inalámbrica.</p><div class="grid three"><article class="card"><h3>Radios</h3><div class="metric">${state.inventory.length}</div></article><article class="card"><h3>Auditorías</h3><div class="metric">${state.audits.length}</div></article><article class="card"><h3>Permisos de esta sesión</h3><div class="metric">${state.permissions.size}</div></article></div><p><button class="button" data-live="refresh">Actualizar desde la API</button></p>`;
+    const counts = { highRisk: 0, review: 0, unknown: 0, notApplicable: 0, unevaluated: 0 };
+    state.inventory.forEach(item => { const audit = latestAudit(item.assetId); const key = audit && auditIsCurrent(audit, item) ? audit.result?.level : "unevaluated"; counts[key in counts ? key : "unknown"]++; });
+    const recent = state.audits.slice(0, 4);
+    return `<div class="product-hero"><div><p class="eyebrow">CENTRO DE AUDITORÍA · API LOCAL</p><h2>Estado del laboratorio</h2><p>Inventario, evaluación de configuración y acciones pendientes en un solo lugar.</p></div><button class="button" data-live="refresh">Actualizar datos</button></div><div class="summary-grid"><article class="summary-card"><span>Radios registrados</span><strong>${state.inventory.length}</strong><small>Inventario del backend</small></article><article class="summary-card"><span>Requieren atención</span><strong>${counts.highRisk + counts.review}</strong><small>${counts.highRisk} riesgo alto · ${counts.review} en revisión</small></article><article class="summary-card"><span>Sin evaluación vigente</span><strong>${counts.unevaluated + counts.unknown}</strong><small>Incluye información insuficiente</small></article><article class="summary-card"><span>Alertas</span><strong>${state.alertsLoaded ? state.alerts.length : "—"}</strong><small>${state.alertsLoaded ? (state.alertFilter ? `Última consulta filtrada por ${esc(state.alertFilter)}` : "Última consulta en Alertas") : "Abre Alertas para consultar el backend"}</small></article></div><div class="dashboard-columns"><section class="card"><div class="section-heading"><h3>Inventario prioritario</h3><button class="button secondary" data-live="navigate" data-target="inventario">Ver inventario</button></div>${state.inventory.length ? `<div class="compact-list">${state.inventory.slice(0, 5).map(item => { const audit = latestAudit(item.assetId); return `<div><span><b>${esc(item.ssid)}</b><small>${esc(item.assetId)} · ${esc(item.source)}</small></span>${audit && auditIsCurrent(audit, item) ? risk(audit.result?.level) : risk(null)}</div>`; }).join("")}</div>` : `<p class="lead">Todavía no hay radios registrados.</p>`}</section><section class="card"><div class="section-heading"><h3>Actividad reciente</h3><button class="button secondary" data-live="navigate" data-target="auditorias">Abrir historial</button></div>${recent.length ? `<div class="compact-list">${recent.map(audit => `<div><span><b>${esc(audit.assetId)}</b><small>${esc(date(audit.startedAt))}</small></span>${risk(audit.result?.level)}</div>`).join("")}</div>` : `<p class="lead">Aún no hay auditorías.</p>`}</section></div><p class="source-note">El panel muestra datos de la API local. Una evaluación completada no certifica que una red sea segura. La captura inalámbrica se valida por separado.</p>`;
   }
   function inventario() {
-    return `<div class="create-row"><div><h2>Inventario</h2><p class="lead">Última observación por <code>assetId</code>, según el backend.</p></div><button class="button" data-live="refresh">Actualizar</button></div>${state.inventory.length ? `<div class="table-wrap"><table><thead><tr><th>Radio</th><th>SSID</th><th>Estándar</th><th>Seguridad / cifrado / autenticación</th><th>Canal</th><th>Señal</th><th>Observado</th><th>Guardado</th><th>Origen</th><th>Acción</th></tr></thead><tbody>${state.inventory.map(item => `<tr><td>${esc(item.assetId)}</td><td>${esc(item.ssid)}</td><td>${esc(item.wifiStandard || "Desconocido")}</td><td>${esc(item.securityProtocol || "Desconocido")} / ${esc(item.cipher || "Desconocido")} / ${esc(item.authentication || "Desconocido")}</td><td>${esc(item.channel ?? "—")}</td><td>${esc(signal(item))}</td><td>${esc(date(item.observedAt))}</td><td>${esc(date(item.createdAt))}</td><td>${esc(item.source)}</td><td><button data-live="select" data-id="${esc(item.assetId)}">Seleccionar</button></td></tr>`).join("")}</tbody></table></div>` : `<div class="blank"><h2>No hay redes disponibles</h2><p>La API devolvió un inventario vacío. La interfaz no añade redes simuladas.</p></div>`}`;
+    return `<div class="section-heading"><div><h2>Inventario</h2><p class="lead">Una ficha por radio registrado. Abre los detalles para ver todos los datos observados.</p></div><button class="button secondary" data-live="refresh">Actualizar</button></div>${state.inventory.length ? `<div class="inventory-list">${state.inventory.map(item => { const audit = latestAudit(item.assetId); const currentLevel = audit && auditIsCurrent(audit, item); return `<article class="inventory-row card"><div class="inventory-main"><div><p class="eyebrow">${esc(item.assetId)}</p><h3>${esc(item.ssid)}</h3><p class="mini">${esc(item.securityProtocol || "Protocolo desconocido")} / ${esc(item.cipher || "Cifrado desconocido")} / ${esc(item.authentication || "Autenticación desconocida")} · Canal ${esc(item.channel ?? "—")} · ${esc(signal(item))}</p></div><div class="inventory-status">${currentLevel ? risk(audit.result?.level) : risk(null, audit ? "evaluación anterior" : "sin evaluación")}<small>${audit ? `Última evaluación: ${esc(date(audit.startedAt))}` : "Pendiente de evaluar"}</small></div></div><details class="inventory-details"><summary>Datos de la observación</summary><dl><div><dt>Estándar</dt><dd>${esc(item.wifiStandard || "Desconocido")}</dd></div><div><dt>Protocolo</dt><dd>${esc(item.securityProtocol || "Desconocido")}</dd></div><div><dt>Cifrado</dt><dd>${esc(item.cipher || "Desconocido")}</dd></div><div><dt>Autenticación</dt><dd>${esc(item.authentication || "Desconocido")}</dd></div><div><dt>Canal</dt><dd>${esc(item.channel ?? "—")}</dd></div><div><dt>Señal</dt><dd>${esc(signal(item))}</dd></div><div><dt>Observado</dt><dd>${esc(date(item.observedAt))}</dd></div><div><dt>Guardado</dt><dd>${esc(date(item.createdAt))}</dd></div><div><dt>Origen</dt><dd>${esc(item.source)}</dd></div></dl></details><div class="inventory-actions"><button class="button secondary" data-live="select" data-id="${esc(item.assetId)}">Seleccionar radio</button></div></article>`; }).join("")}</div>` : `<div class="blank"><h2>No hay redes disponibles</h2><p>La API devolvió un inventario vacío. La interfaz no añade redes simuladas.</p></div>`}`;
+  }
+  function chiefPermissionSummary(permission) {
+    return `<div class="status"><strong>Permiso confirmado por el backend</strong><dl class="permission-summary"><dt>ID del permiso</dt><dd><code>${esc(permission.id)}</code></dd><dt>Vigente hasta</dt><dd>${esc(date(permission.expiresAt))}</dd></dl></div>`;
   }
   function autorizacion() {
     if (!current()) return `<h2>Autorización</h2><p>Primero debe existir un radio en el inventario.</p>`;
     const permission = state.permissions.get(state.selected);
+    if (state.policy?.chiefApprovalRequired) return `<h2>Autorización del auditor jefe</h2><p class="lead">Organización: ${esc(state.policy.organization)} · reglas ${esc(state.policy.rulesVersion)}.</p><div class="notice">El auditor jefe registra el permiso fuera del navegador con su credencial privada. El token del jefe nunca se introduce en esta página.</div><div class="card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><p>Entrega al jefe el identificador <b>${esc(state.selected)}</b> y el alcance <code>configurationAssessment</code>. Cuando él registre el permiso, introduce aquí el ID que te comunique.</p><form id="live-permission-link"><div class="field"><label for="live-permission-id">ID del permiso aprobado</label><input id="live-permission-id" required maxlength="80" autocomplete="off"></div><button class="button">Comprobar permiso</button></form></div>${permission ? chiefPermissionSummary(permission) : ""}`;
     return `<h2>Autorización de evaluación</h2><p class="lead">Confirma el permiso para el radio seleccionado. El backend comprobará el alcance y la vigencia al evaluar.</p><div class="notice">Uso exclusivo con radios propios y autorización del laboratorio. La declaración del operador no verifica su identidad.</div><form id="live-authorization" class="card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><div class="field"><label for="live-actor">Nombre del operador que confirma</label><input id="live-actor" name="actorName" required maxlength="120"></div><div class="field"><label for="live-minutes">Vigencia en minutos</label><input id="live-minutes" name="minutes" type="number" min="1" max="1440" value="60" required></div><label class="check"><input id="live-consent" name="confirmed" type="checkbox" required><span>Confirmo propiedad y permiso para evaluar este radio.</span></label><button class="button">Registrar permiso</button></form>${permission ? `<div class="status"><b>Permiso registrado en esta sesión.</b> Vence: ${esc(date(permission.expiresAt))}. El backend confirmará su validez al evaluar; puede haber sido revocado.</div>` : ""}`;
   }
   function evaluacion() {
     const item = current();
     if (!item) return `<h2>Evaluación</h2><p>Primero debe existir un radio en el inventario.</p>`;
     const permission = state.permissions.get(item.assetId);
-    const latest = state.audits.find(audit => audit.assetId === item.assetId);
-    return `<h2>Evaluación de seguridad</h2><p class="lead">El resultado procede exclusivamente del backend. No se infiere seguridad desde el estándar WiFi ni se ejecutan capturas.</p><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><p>Protocolo: ${esc(item.securityProtocol || "Desconocido")} · Estándar: ${esc(item.wifiStandard || "Desconocido")} · Señal: ${esc(signal(item))}</p>${permission ? `<button class="button" data-live="evaluate">Evaluar con permiso registrado</button>` : `<p>Registra primero el permiso <code>configurationAssessment</code> para este radio.</p><button class="button" data-live="navigate" data-target="autorizacion">Ir a autorización</button>`}${latest ? result(latest) : `<div class="blank"><h3>Sin evaluación</h3><p>No se presenta una clasificación calculada en el navegador.</p></div>`}`;
+    const latest = latestAudit(item.assetId);
+    return `<div class="section-heading"><div><h2>Evaluación de configuración</h2><p class="lead">El backend clasifica los metadatos observados. No mide la clave ni verifica toda la seguridad.</p></div></div><div class="evaluation-toolbar card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><div><p class="mini">${esc(item.securityProtocol || "Protocolo desconocido")} · ${esc(item.wifiStandard || "Estándar desconocido")} · ${esc(signal(item))}</p>${permission ? `<button class="button" data-live="evaluate">Evaluar con permiso registrado</button>` : `<p>Registra primero el permiso <code>configurationAssessment</code> para este radio.</p><button class="button secondary" data-live="navigate" data-target="autorizacion">Ir a autorización</button>`}</div></div>${permission && state.policy?.chiefApprovalRequired ? chiefPermissionSummary(permission) : ""}${latest ? `${!auditIsCurrent(latest, item) ? `<div class="status warn">Esta evaluación corresponde a una observación anterior. Evalúa nuevamente para obtener un nivel vigente.</div>` : ""}${result(latest)}` : `<div class="blank"><h3>Sin evaluación</h3><p>No se presenta una clasificación calculada en el navegador.</p></div>`}`;
   }
   function historial() {
-    return `<h2>Historial de auditorías</h2><p class="lead">Resultados persistidos por el backend.</p><button class="button" data-live="refresh">Actualizar</button>${state.audits.length ? state.audits.map(result).join("") : `<div class="blank"><h3>Sin auditorías</h3><p>La API devolvió una lista vacía.</p></div>`}`;
+    const selectedAudit = state.audits.find(audit => audit.id === state.openAudit);
+    return `<div class="section-heading"><div><h2>Historial de auditorías</h2><p class="lead">Resultados persistidos por el backend, ordenados por fecha.</p></div><button class="button secondary" data-live="refresh">Actualizar</button></div>${state.audits.length ? `<div class="table-wrap history-table"><table><thead><tr><th>Fecha</th><th>Radio</th><th>Estado</th><th>Nivel</th><th>Detalle</th></tr></thead><tbody>${state.audits.map(audit => `<tr><td>${esc(date(audit.startedAt))}</td><td><b>${esc(audit.assetId)}</b></td><td>${esc(auditStatus(audit.status))}</td><td>${risk(audit.result?.level)}</td><td><button class="button secondary" data-live="open-audit" data-id="${esc(audit.id)}">Ver resultado</button></td></tr>`).join("")}</tbody></table></div><div class="history-mobile">${state.audits.map(audit => `<article class="card history-mobile-row"><p class="eyebrow">${esc(date(audit.startedAt))}</p><h3>${esc(audit.assetId)}</h3><p>${esc(auditStatus(audit.status))}</p>${risk(audit.result?.level)}<button class="button secondary" data-live="open-audit" data-id="${esc(audit.id)}">Ver resultado</button></article>`).join("")}</div>${selectedAudit ? `<section class="history-selected"><div class="section-heading"><h3>Detalle de la auditoría elegida</h3><button class="quiet" data-live="close-audit">Cerrar detalle</button></div>${result(selectedAudit)}</section>` : ""}` : `<div class="blank"><h3>Sin auditorías</h3><p>La API devolvió una lista vacía.</p></div>`}`;
   }
   function alertas() {
-    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : state.alerts.map(a => `<article class="card"><div class="meta"><span class="pill">${a.level === "review" ? "Revisión" : "Sospechosa"} · ${esc(a.level)}</span> <strong>Puntaje: ${esc(a.score)} / 100</strong></div><h3>Radio ${esc(a.radioRef)}</h3><p>assetId: ${esc(a.assetId)} · Fecha observada: ${esc(date(a.observedAt))}</p><h4>Indicadores</h4><ul>${a.indicators.map(x => `<li>${esc(x)}</li>`).join("")}</ul><h4>Explicación</h4><p>${esc(a.explanation)}</p><h4>Limitaciones</h4><ul>${a.limitations.map(x => `<li>${esc(x)}</li>`).join("")}</ul></article>`).join("");
-    return `<h2>Alertas de seguridad</h2><p class="lead">Indicios para revisión humana: no confirman una suplantación. La captura física está pendiente de validación.</p><form id="live-alert-filter" class="card"><label for="alert-asset">Filtrar por assetId</label><input id="alert-asset" name="assetId" maxlength="80" value="${esc(state.alertFilter)}" placeholder="Identificador del radio"><button class="button">Consultar alertas</button></form>${content}`;
+    const indicatorLabels = { unknownRadioForAuthorizedSsid: "Radio desconocido anuncia el SSID autorizado", securityDowngrade: "Protección anunciada inferior a la línea base", securityMismatch: "Protocolo diferente al inventario", cipherMismatch: "Cifrado diferente al inventario", unexpectedChannel: "Canal fuera de la línea base", abruptSignalChange: "Cambio grande de señal" };
+    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : `<div class="alert-list">${state.alerts.map(a => `<article class="card alert-record"><div class="assessment-head"><div><p class="eyebrow">${esc(date(a.observedAt))} · ${esc(a.assetId)}</p><h3>${a.level === "suspicious" ? "Varios indicios requieren revisión" : "Indicio por comprobar"}</h3></div><span class="risk-tag ${a.level === "suspicious" ? "risk-high" : "risk-review"}">${a.level === "suspicious" ? "Sospechosa" : "Revisar"} · ${esc(a.score)}/100</span></div><p>${esc(a.explanation)}</p><div class="finding-list"><h4>Qué cambió</h4><ul>${a.indicators.map(x => `<li>${esc(indicatorLabels[x] || x)}</li>`).join("")}</ul></div><details class="assessment-details"><summary>Referencia y limitaciones</summary><p>Referencia de radio: ${esc(a.radioRef)}</p>${detailList("Antes de concluir", a.limitations)}</details></article>`).join("")}</div>`;
+    return `<div class="section-heading"><div><h2>Alertas de puntos de acceso</h2><p class="lead">Indicios comparados con el inventario autorizado. Requieren verificación humana y no confirman una suplantación.</p></div></div><form id="live-alert-filter" class="card"><label for="alert-asset">Filtrar por assetId</label><input id="alert-asset" name="assetId" maxlength="80" value="${esc(state.alertFilter)}" placeholder="Identificador del radio"><button class="button">Consultar alertas</button></form>${content}<p class="source-note">La captura física sigue pendiente de validación. Una red mallada, extensor o cambio legítimo puede producir indicios similares.</p>`;
   }
   async function refreshAlerts() {
     const request = ++state.alertRequest;
-    state.alertLoading = true; state.alertError = ""; state.alerts = []; render();
-    try { const alerts = await api.listAlerts(state.alertFilter); if (request === state.alertRequest) state.alerts = alerts; }
+    state.alertLoading = true; state.alertError = ""; state.alerts = []; state.alertsLoaded = false; render();
+    try { const alerts = await api.listAlerts(state.alertFilter); if (request === state.alertRequest) { state.alerts = alerts; state.alertsLoaded = true; } }
     catch (error) { if (request === state.alertRequest) state.alertError = error.message; }
     finally { if (request === state.alertRequest) { state.alertLoading = false; render(); } }
   }
@@ -68,20 +98,26 @@
     const title = names[state.module] || state.module;
     document.getElementById("page-title").textContent = title;
     document.getElementById("crumb").textContent = `WIFIAUDIT / ${title.toUpperCase()}`;
-    document.getElementById("integration-badge").textContent = state.error ? "API SIN CONEXIÓN" : "API LOCAL";
-    document.querySelectorAll("[data-module]").forEach(button => button.classList.toggle("active", button.dataset.module === state.module));
+    document.getElementById("integration-badge").textContent = state.module === "alertas" ? (state.alertError ? "ERROR DE API LOCAL" : "API LOCAL") : (state.error ? "API SIN CONEXIÓN" : "API LOCAL");
+    document.querySelectorAll("nav [data-module]").forEach(button => {
+      const active = button.dataset.module === state.module;
+      button.classList.toggle("active", active);
+      if (active) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    });
     const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial };
     view.innerHTML = state.module === "alertas" ? alertas() : state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
   }
   async function refresh() {
     state.loading = true; state.error = ""; render();
     try {
-      const [inventory, audits] = await Promise.all([api.listInventory(), api.listAudits()]);
+      const [inventory, audits, policy] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }]);
       state.inventory = inventory.items;
       state.audits = audits;
+      state.policy = policy;
       if (!state.inventory.some(item => item.assetId === state.selected)) state.selected = state.inventory[0]?.assetId || null;
     } catch (error) {
-      state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null;
+      state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null; state.policy = null;
       state.error = error.message;
     } finally { state.loading = false; render(); }
   }
@@ -93,7 +129,12 @@
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
     else if (button.dataset.live === "refresh-alerts") return refreshAlerts();
+    else if (button.dataset.live === "open-audit") state.openAudit = button.dataset.id;
+    else if (button.dataset.live === "close-audit") state.openAudit = null;
     else if (button.dataset.live === "download-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) await downloadReport(audit); return; }
+    else if (button.dataset.live === "print-report") { const audit = state.audits.find(item => item.id === button.dataset.id); if (audit) await printExecutiveReport(audit); return; }
+    else if (button.dataset.live === "close-executive") { document.getElementById("modal-root").querySelector("dialog")?.close(); return; }
+    else if (button.dataset.live === "print-executive") { window.print(); return; }
     else if (button.dataset.live === "evaluate") {
       const assetId = state.selected;
       const permission = state.permissions.get(assetId);
@@ -111,6 +152,19 @@
   }
   async function handleSubmit(event) {
     if (event.target.id === "live-alert-filter") { event.preventDefault(); state.alertFilter = document.getElementById("alert-asset").value.trim(); return refreshAlerts(); }
+    if (event.target.id === "live-permission-link") {
+      event.preventDefault();
+      const assetId = state.selected;
+      const authorizationId = document.getElementById("live-permission-id").value.trim();
+      state.permissions.delete(assetId);
+      try {
+        const permission = await api.validateAuthorization({ assetId, authorizationId });
+        state.permissions.set(assetId, permission);
+        state.module = "evaluacion";
+        document.getElementById("notice").textContent = "Permiso del jefe confirmado por el backend.";
+      } catch (error) { document.getElementById("notice").textContent = error.message; }
+      return render();
+    }
     if (event.target.id !== "live-authorization") return;
     event.preventDefault();
     const actorName = document.getElementById("live-actor").value.trim();
@@ -129,6 +183,11 @@
   function start() {
     document.getElementById("flow-select").closest(".flow-control").hidden = true;
     document.getElementById("reset-data").hidden = true;
+    if (window.matchMedia?.("(max-width: 900px)").matches) {
+      document.querySelector(".shell").classList.add("panel-hidden");
+      document.getElementById("toggle-sidebar").setAttribute("aria-expanded", "false");
+      document.getElementById("toggle-sidebar").setAttribute("aria-label", "Mostrar panel");
+    }
     document.addEventListener("click", handleClick);
     document.addEventListener("submit", handleSubmit);
     document.addEventListener("change", event => { if (event.target.id === "live-asset") { state.selected = event.target.value; render(); } });

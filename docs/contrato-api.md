@@ -140,13 +140,14 @@ de tamaño; 422 indica entrada inválida. El contenido no se refleja en errores.
 La eliminación es **lógica**: SQLite, su WAL y las copias de respaldo pueden conservar
 restos hasta el mantenimiento y eliminación de los archivos privados de laboratorio.
 
-La base migra automáticamente de los esquemas 2 o 3 al 4 sin borrar observaciones,
-auditorías ni diccionarios. Respaldar cualquier base real antes de abrirla con la versión 0.3.1;
+La base migra automáticamente de los esquemas 2, 3 o 4 al 5 sin borrar observaciones,
+auditorías, diccionarios ni alertas. Respaldar cualquier base real antes de abrirla con la versión 0.3.1;
 no hay migración inversa. El esquema 1 sigue bloqueado.
 
-Se admiten dos nuevos alcances de permiso, `controlledCapture` y
-`controlledCredentialTest`, cada uno ligado a un `assetId`. Conceder el permiso no
-ejecuta nada. Las rutas de trabajos y cancelación aún no están habilitadas.
+Se admiten dos alcances de permiso, `controlledCapture` y `controlledCredentialTest`,
+cada uno ligado a un `assetId`. Conceder el permiso no ejecuta nada. La ruta de trabajos
+`/jobs` registra pruebas de diccionario controladas (DC5, abajo); la captura (EP4) y la
+cancelación en vivo se gestionan en el ejecutor local.
 
 ## EP4 · Captura controlada local
 
@@ -162,6 +163,30 @@ artefacto como el manifiesto privado antes de terminar en `cancelled`.
 Los manifiestos privados se purgan al iniciar el servicio, antes de cada trabajo y cada
 cinco minutos mientras el servicio está activo. La retención predeterminada es de 24 horas.
 No existe una ruta HTTP de captura ni se exponen BSSID, MAC del cliente o sesión.
+
+## DC5 · Prueba de diccionario controlada (`/jobs`)
+
+Registra el resultado **saneado** de una prueba de diccionario sobre un handshake propio
+ya capturado (EP4). La recuperación la ejecuta el motor local
+(`motor_wifi.credential_test`, WPA2-PSK: PBKDF2 + PRF + MIC) contra un diccionario
+autorizado; el backend solo guarda el tiempo y si hubo recuperación. **Nunca** se envía,
+guarda ni devuelve la contraseña: si se recupera, se registra `secretRef`, el SHA-256 de
+la frase, nunca su texto.
+
+| Ruta | Solicitud / respuesta |
+| --- | --- |
+| POST `/jobs` | Body JSON con `assetId`, `authorizationId` (alcance `controlledCredentialTest`), `dictionaryId`, `captureReferenceId` y `result`; 201 con el trabajo registrado |
+| GET `/jobs?assetId=...&limit=50&offset=0` | Lista paginada, filtro opcional por radio |
+| GET `/jobs/{id}` | Trabajo registrado exacto |
+
+`result` contiene `status` (`completed`/`failed`/`timedOut`/`cancelled`), `recovered`,
+`attempts`, `entriesTested`, `elapsedMs` (tiempo de recuperación, RF08), `secretRef`
+(SHA-256 de 64 hex, solo si `recovered`) y `errorCode` (solo si `failed`). El backend
+valida: permiso vigente del alcance correcto (403 si no), diccionario existente y no
+retirado (404/409), `entriesTested` ≤ tamaño del diccionario (422) y la coherencia del
+resultado (una recuperación exige `completed` + `secretRef` sin `errorCode`). El trabajo
+guarda `dictionaryRef` (SHA-256 del diccionario) como prueba de cuál se usó. Cubre RF06
+(prueba de diccionario autorizada) y RF08 (reporte de tiempo y resultado).
 
 ## EP5 · Alertas saneadas
 

@@ -1,6 +1,6 @@
-# Modelo de datos vigente, esquema 4
+# Modelo de datos vigente, esquema 5
 
-Responsable: Daniel Casas. SQLite local con `PRAGMA user_version=4` y claves foráneas activas.
+Responsable: Daniel Casas. SQLite local con `PRAGMA user_version=5` y claves foráneas activas.
 
 | Tabla | Llave | Función |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ Responsable: Daniel Casas. SQLite local con `PRAGMA user_version=4` y claves for
 | `audits` | UUID interno | Referencia activo, observación y permiso; snapshot y reglas versionadas |
 | `dictionaries` | UUID interno | Contenido privado de ensayo y metadatos; retiro lógico con `removedAt` y `content=NULL` |
 | `alerts` | UUID interno | Indicios saneados de AP sospechoso, ligados a activo, observación y permiso pasivo |
+| `jobs` | UUID interno | Prueba de diccionario (DC5): activo, permiso `controlledCredentialTest`, diccionario (por `dictionaryRef`), captura, estado, tiempo y si hubo recuperación; nunca la contraseña |
 
 Una observación nueva no sobreescribe otra. El inventario toma la más reciente según
 `observedAt`, luego `createdAt`. Una auditoría conserva la observación exacta que evaluó.
@@ -23,10 +24,11 @@ Respaldar la base y acordar un mapeo explícito antes de migrar datos reales. Si
 contenía ejemplos sintéticos prescindibles, usar una base nueva con consentimiento del
 responsable. La ruta por defecto es `data/wifiaudit.db`, fuera de Git.
 
-Una base de esquema 2 o 3 se migra automáticamente a 4 conservando observaciones,
-auditorías y diccionarios. Respaldar primero cualquier base real. No existe migración inversa.
+Una base de esquema 2, 3 o 4 se migra automáticamente a 5 conservando observaciones,
+auditorías, diccionarios y alertas. Respaldar primero cualquier base real. No existe migración inversa.
 El contenido retirado puede permanecer en WAL o respaldos privados hasta su
-eliminación controlada.
+eliminación controlada. La tabla `jobs` guarda solo resultados saneados: tiempo, recuento
+de intentos y `secretRef` (SHA-256), nunca la contraseña recuperada.
 
 Esta implementación local no incluye cuentas multiusuario, servicio público, control de
 identidad del autorizador ni integración física del motor. Esas condiciones deben cerrarse

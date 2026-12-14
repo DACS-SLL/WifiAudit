@@ -63,7 +63,7 @@ def test_v2_database_migrates_without_losing_existing_assets(tmp_path):
         connection.execute("PRAGMA user_version = 2")
     create_app(path, TOKEN)
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
         assert connection.execute("SELECT ssid FROM assets WHERE assetId = ?", ("lab-radio-01",)).fetchone()[0] == "LABORATORIO"
         assert connection.execute("SELECT COUNT(*) FROM dictionaries").fetchone()[0] == 0
 
@@ -80,4 +80,6 @@ def test_controlled_permissions_require_known_radio_and_do_not_start_jobs(tmp_pa
             permission = client.post("/api/v1/authorizations", json={**body, "scope": scope})
             assert permission.status_code == 201
             assert permission.json()["scope"] == scope
-        assert client.post("/api/v1/jobs", json={}).status_code == 404
+        # /jobs existe, pero un cuerpo vacío se rechaza y no inicia ningún trabajo.
+        assert client.post("/api/v1/jobs", json={}).status_code == 422
+        assert client.get("/api/v1/jobs", headers=AUTH).json()["items"] == []

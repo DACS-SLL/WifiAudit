@@ -23,8 +23,8 @@ with tempfile.TemporaryDirectory() as temp:
    r=requests.post(url+'/authorizations',headers=headers,json={'assetId':asset,'confirmed':True,'actorName':'Prueba sintetica','scope':'passiveDiscovery','validForMinutes':60});r.raise_for_status(); permission=r.json()['id']
    r=requests.post(url+'/alerts',headers=headers,json={'assetId':asset,'passiveAuthorizationId':permission,'observedAt':now,'level':level,'score':40 if i==1 else 75,'radioRef':f'radio-{i:012x}','indicators':['unknownRadioForAuthorizedSsid'],'explanation':'Indicio sintetico para revision.','limitations':['No confirma suplantacion.']});r.raise_for_status()
   with sync_playwright() as p:
-   b=p.chromium.launch(headless=True); page=b.new_page(viewport={'width':1280,'height':900});page.goto('http://127.0.0.1:8765/');page.locator('[data-module="alertas"]').click();page.get_by_text('radio-000000000001').wait_for(); assert page.get_by_text('radio-000000000002').count()==1
-   page.locator('#alert-asset').fill('lab-radio-01');page.get_by_role('button',name='Consultar alertas').click();page.get_by_text('radio-000000000001').wait_for();assert page.get_by_text('radio-000000000002').count()==0
+   b=p.chromium.launch(headless=True); page=b.new_page(viewport={'width':1280,'height':900});page.goto('http://127.0.0.1:8765/');page.locator('[data-module="alertas"]').click();page.get_by_text('Indicio por comprobar', exact=True).wait_for(); assert page.get_by_text('Varios indicios requieren revisión', exact=True).count()==1
+   page.locator('#alert-asset').fill('lab-radio-01');page.get_by_role('button',name='Consultar alertas').click();page.get_by_text('Indicio por comprobar', exact=True).wait_for();assert page.get_by_text('Varios indicios requieren revisión', exact=True).count()==0
    b.close()
   print('Integración real navegador -> proxy -> backend temporal: niveles y filtro correctos; datos sintéticos.')
  finally:

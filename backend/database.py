@@ -48,7 +48,20 @@ CREATE TABLE alerts (
     FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
 );
 CREATE INDEX alerts_asset_date ON alerts(assetId, observedAt DESC, createdAt DESC);
-PRAGMA user_version = 4;
+CREATE TABLE jobs (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    authorizationId TEXT NOT NULL,
+    operation TEXT NOT NULL CHECK(operation = 'controlledCredentialTest'),
+    dictionaryId TEXT NOT NULL REFERENCES dictionaries(id),
+    dictionaryRef TEXT NOT NULL, captureReferenceId TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('completed', 'failed', 'timedOut', 'cancelled')),
+    recovered INTEGER NOT NULL CHECK(recovered IN (0, 1)),
+    attempts INTEGER NOT NULL, entriesTested INTEGER NOT NULL, elapsedMs REAL NOT NULL,
+    secretRef TEXT, errorCode TEXT, createdAt TEXT NOT NULL,
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
+);
+CREATE INDEX jobs_asset_date ON jobs(assetId, createdAt DESC);
+PRAGMA user_version = 5;
 """
 
 MIGRATE_V2_TO_V3 = """
@@ -74,6 +87,23 @@ CREATE INDEX alerts_asset_date ON alerts(assetId, observedAt DESC, createdAt DES
 PRAGMA user_version = 4;
 """
 
+MIGRATE_V4_TO_V5 = """
+CREATE TABLE jobs (
+    id TEXT PRIMARY KEY, assetId TEXT NOT NULL REFERENCES assets(assetId),
+    authorizationId TEXT NOT NULL,
+    operation TEXT NOT NULL CHECK(operation = 'controlledCredentialTest'),
+    dictionaryId TEXT NOT NULL REFERENCES dictionaries(id),
+    dictionaryRef TEXT NOT NULL, captureReferenceId TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('completed', 'failed', 'timedOut', 'cancelled')),
+    recovered INTEGER NOT NULL CHECK(recovered IN (0, 1)),
+    attempts INTEGER NOT NULL, entriesTested INTEGER NOT NULL, elapsedMs REAL NOT NULL,
+    secretRef TEXT, errorCode TEXT, createdAt TEXT NOT NULL,
+    FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
+);
+CREATE INDEX jobs_asset_date ON jobs(assetId, createdAt DESC);
+PRAGMA user_version = 5;
+"""
+
 
 class Database:
     def __init__(self, path):
@@ -83,15 +113,18 @@ class Database:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-                version = 4
+                version = 5
             if version == 2:
                 connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V2_TO_V3 + "\nCOMMIT;")
                 version = 3
             if version == 3:
                 connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V3_TO_V4 + "\nCOMMIT;")
                 version = 4
-            if version != 4:
-                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 4.")
+            if version == 4:
+                connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V4_TO_V5 + "\nCOMMIT;")
+                version = 5
+            if version != 5:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 5.")
 
     @contextmanager
     def connect(self, write=False):

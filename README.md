@@ -9,9 +9,9 @@ Avance de una aplicación local para registrar, evaluar y consultar redes WiFi d
 | API y SQLite | Inventario, observaciones, permisos por `assetId`, evaluación de metadatos, historial, alertas y metadatos de diccionarios. |
 | Interfaz local | Inventario, autorización de evaluación, resultados, historial, informes por auditoría y alertas; puede usarse con API local o datos simulados identificados. |
 | Motor EP1–EP3 | Descubrimiento en Windows con `netsh`, filtro de radios autorizados, consulta previa de permiso y envío de observaciones al backend. Hay evidencia de laboratorio saneada. |
-| EP4 | Ejecutor local y validaciones automatizadas integrados; **la captura física válida está pendiente**. Daniel realiza esa prueba. |
+| EP4 | Ejecutor local y validaciones automatizadas integrados; **captura física real `completed`** el 11/12/2026 en Linux con MediaTek MT7921 (ver [captura.md](docs/pruebas/captura.md)). |
 | EP5/RF09 | Indicadores de AP sospechoso y alertas explicables; su validación de campo sigue pendiente. |
-| DC5 y `/jobs` | No hay contrato ni integración final; no se presentan como funciones terminadas. |
+| DC5 y `/jobs` | Contrato, endpoint `/jobs`, motor de diccionario WPA2-PSK (`motor_wifi.credential_test`) y ejecutor local, con pruebas. Registra tiempo y resultado saneados (RF06/RF08); la corrida de campo contra un handshake real queda pendiente. |
 
 Las pruebas con datos sintéticos verifican el software, pero no acreditan captura física, recuperación de credenciales ni los 15 requisitos funcionales. La [matriz de aceptación](docs/pruebas/aceptacion.md) registra la evidencia y los pendientes. No se debe publicar esta API local en Internet.
 
@@ -62,7 +62,7 @@ El modo instalable opcional exige una política de reglas firmada y una credenci
 - [Manual de usuario](docs/manual/README.md): avance de Álvaro, todavía sujeto a revisión final.
 - [Memoria técnico descriptiva](docs/memoria/memoria-tecnica.md): arquitectura, alcance demostrado y límites actuales.
 - [Contrato API vigente](docs/contrato-api.md), [OpenAPI](docs/openapi.json) y [modelo de datos](docs/modelo-datos.md).
-- [Reglas de evaluación](docs/reglas-seguridad.md), [evidencia EP1–EP3](docs/pruebas/ep1-ep3-en-vivo.md) y [estado EP4](docs/pruebas/captura.md).
+- [Reglas de evaluación](docs/reglas-seguridad.md), [evidencia EP1–EP3](docs/pruebas/ep1-ep3-en-vivo.md), [estado EP4](docs/pruebas/captura.md), [guía de campo EP5](docs/pruebas/ep5-laboratorio.md) y [guía de campo RF06](docs/pruebas/rf06-laboratorio.md).
 - [Registro de asistencia de IA](docs/registro-ia.md) y [convenciones de contribución](CONTRIBUTING.md).
 
 Las versiones antiguas del contrato permanecen en el historial Git; el contrato vigente es `docs/contrato-api.md`.

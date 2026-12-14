@@ -29,19 +29,18 @@ try:
         return route.fulfill(status=200, content_type='application/json', body=json.dumps({'items':[],'limit':100,'offset':0}))
       page.route('**/api/v1/**', route_handler)
       page.goto('http://127.0.0.1:8765/')
+      if width < 560: page.locator('#toggle-sidebar').click()
       page.locator('[data-module="alertas"]').click()
-      page.get_by_text('radio-012345abcdef').wait_for()
-      assert page.get_by_text('radio-abcdef123456').count()==1
-      assert page.get_by_text('review', exact=False).count() >= 1
-      assert page.get_by_text('suspicious', exact=False).count() >= 1
+      page.get_by_text('Indicio por comprobar', exact=True).wait_for()
+      assert page.get_by_text('Varios indicios requieren revisión', exact=True).count()==1
       if width < 560: page.locator('#toggle-sidebar').click()
       assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
       out=root/'docs'/'manual'/'imagenes'; out.mkdir(exist_ok=True)
       page.screenshot(path=str(out/f'ep5-api-sintetica-{name}.png'),full_page=True)
       page.locator('#alert-asset').fill('lab-radio-01')
       page.get_by_role('button',name='Consultar alertas').click()
-      page.get_by_text('radio-012345abcdef').wait_for()
-      assert page.get_by_text('radio-abcdef123456').count()==0
+      page.get_by_text('Indicio por comprobar', exact=True).wait_for()
+      assert page.get_by_text('Varios indicios requieren revisión', exact=True).count()==0
       mode['value']='empty'; page.get_by_role('button',name='Consultar alertas').click(); page.get_by_text('Sin alertas').wait_for()
       mode['value']='error'; page.get_by_role('button',name='Consultar alertas').click(); page.get_by_text('Servicio de alertas no disponible.').wait_for()
       page.close()
