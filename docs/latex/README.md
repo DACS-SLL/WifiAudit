@@ -19,8 +19,6 @@ latexmk -pdf manual-usuario.tex
 latexmk -pdf mtd.tex
 ```
 
-## Pendiente (a cargo de Enyelbert)
+## Capturas (issue #13)
 
-Las pantallas aparecen como **[Captura pendiente]**: faltan las capturas reales de la interfaz
-y la prueba de seguir el manual sin ayuda (issue #13). Al añadir cada imagen, reemplaza el
-marcador `\capturapendiente{...}` por una figura con `\includegraphics`.
+Las capturas sintéticas generadas contra la demostración local (`scripts.demo_avance`) se almacenan en `img/` (`01-dashboard.png` a `08-alertas-movil.png`) e integran las vistas de escritorio (`1440x950`) y móvil (`390x844`) sin datos reales de red.
