@@ -4,15 +4,15 @@
 
 | RF | Requisito | Evidencia disponible | Estado para el avance |
 | --- | --- | --- | --- |
-| RF01 | Detectar y listar redes propias | Motor EP1–EP3 y [validación en vivo saneada](ep1-ep3-en-vivo.md); inventario en la demostración sintética. | Parcial: confirmar recorrido completo de detección a interfaz. |
-| RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y vista de inventario. | Parcial: comprobar casos conocidos y desconocidos en campo. |
-| RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 e inventario. | Parcial: contrastar medidas reales con la interfaz. |
+| RF01 | Detectar y listar redes propias | Motor EP1–EP3, [validación en vivo saneada](ep1-ep3-en-vivo.md) y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado en CLI y API con red propia (`source=detected`); recorrido visual en interfaz pendiente de cierre AM6. |
+| RF02 | Identificar protocolo de seguridad | [Pruebas de protocolos](protocolos.md) y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado `WPA3`/`PERSONAL`/`CCMP` en campo; protocolo desconocido cubierto en pruebas unitarias. |
+| RF03 | Mostrar ID, canal, señal y cifrado | Contrato, motor EP1–EP3 y [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md). | Validado en CLI y `GET /api/v1/networks/{assetId}` (`channel=36`, `signalPercent=90`, `signalDbm=null`, `cipher=CCMP`). |
 | RF04 | Evaluar fortaleza de configuración | [Reglas](../reglas-seguridad.md), API y pruebas de clasificación. | Demostrado con metadatos sintéticos; no certifica seguridad. |
 | RF05 | Capturar autenticación controlada | Módulo EP4 y [captura física válida](captura.md) del 11/12/2026 (`completed`, `intercambioCompleto`, Linux/MT7921). | Demostrado: captura física real saneada. |
 | RF06 | Ejecutar prueba de diccionario autorizada | DC5 y `/jobs` integrados; motor WPA2-PSK (`motor_wifi.credential_test`) y ejecutor local con pruebas, más [corrida de campo](rf06-laboratorio.md#evidencia-de-campo-12122026) del 12/12/2026 (`recovered: true`). | Demostrado: recuperación real `completed` contra un handshake propio capturado. |
 | RF07 | Gestionar diccionarios | [Pruebas de API](diccionarios.md) de formato, tamaño, metadatos y retiro. | Parcial: API disponible; interfaz de gestión pendiente. |
 | RF08 | Reportar tiempo y resultado de recuperación | `/jobs` registra `elapsedMs`, `recovered`, intentos y `secretRef` saneado (nunca la contraseña). | Demostrado (software): tiempo y resultado persistidos y consultables. |
-| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md) y [evidencia de campo](ep5-laboratorio.md#evidencia-de-campo-12122026) del 12/12/2026 (sospechoso `suspicious`, falso positivo `review`, cese al retirar el rogue). | Demostrado: detección en campo con indicadores explicables y falso positivo marcado para revisión. |
+| RF09 | Detectar indicios de AP sospechoso | [Reglas EP5](ap-sospechoso.md), [validación RF01–RF03/EP5](rf01-rf03-ep5-validacion.md) y [evidencia de campo](ep5-laboratorio.md#evidencia-de-campo-12122026) del 12/12/2026 (sospechoso `suspicious`, falso positivo `review`, cese al retirar el rogue). | Demostrado: detección en campo con indicadores explicables y falso positivo marcado para revisión. |
 | RF10 | Panel de inventario y nivel de seguridad | Pruebas de interfaz con datos, vacío y error; evaluación en vista separada. | Parcial: revisión visual final pendiente. |
 | RF11 | Recomendar mejoras | El backend devuelve recomendaciones y limitaciones por regla; la interfaz las muestra. | Demostrado con datos sintéticos; revisión final pendiente. |
 | RF12 | Historial de auditorías | [Prueba de persistencia](am4-historial-backend.md) y recorrido integrado con backend temporal. | Demostrado localmente con datos sintéticos. |

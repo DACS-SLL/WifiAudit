@@ -91,7 +91,15 @@ como una evaluación anterior; una red sin auditoría muestra \textbf{Sin evalua
 La señal puede aparecer como porcentaje, dBm o ambas; la interfaz no convierte entre ambas
 medidas. Una lista vacía significa que la API respondió correctamente sin radios disponibles:
 no se agregan datos simulados en el modo local.
-\capturapendiente{Vista de Inventario con las fichas de radios y los datos de la observación.}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/01-dashboard.png}
+\caption{Panel principal (Dashboard) con resumen del laboratorio en modo API LOCAL.}\fuente{Elaboración propia}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/02-inventario.png}
+\caption{Vista de Inventario con la ficha de radio y los datos de la observación desplegados.}\fuente{Elaboración propia}
+\end{figure}
 
 \section{Autorización por radio}
 La evaluación de un radio requiere un permiso vigente. Para registrarlo:
@@ -109,7 +117,10 @@ habilita otros radios.
 En el modo instalable, el auditor jefe registra el permiso con una herramienta local privada;
 la pantalla pide únicamente el ID del permiso y consulta su vigencia, y nunca solicita la
 credencial del jefe. Sin política firmada, el backend de ese modo no arranca.
-\capturapendiente{Pantalla de Autorización por radio con la confirmación de propiedad.}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/03-autorizacion.png}
+\caption{Pantalla de Autorización por radio con la confirmación de propiedad marcada.}\fuente{Elaboración propia}
+\end{figure}
 
 \section{Evaluación de seguridad}
 En \textbf{Evaluación} selecciona el radio y pulsa \textbf{Evaluar con permiso registrado}. La
@@ -126,6 +137,11 @@ Esta versión de la interfaz solo evalúa metadatos de configuración. No ofrece
 inalámbrica, pruebas activas ni cancelación; los permisos de alcance controlado no ejecutan
 esas operaciones desde la interfaz.
 \end{nota}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/04-evaluacion.png}
+\caption{Resultado de la evaluación de configuración con nivel y acciones recomendadas.}\fuente{Elaboración propia}
+\end{figure}
 
 \section{Historial y detalle de auditorías}
 Abre \textbf{Historial de auditorías} para consultar la lista cronológica de registros
@@ -152,7 +168,15 @@ garantizan detectar todos los datos sensibles; revisa el informe antes de compar
 \end{nota}
 En móvil o tablet, el botón de tres líneas muestra el panel lateral y el historial se presenta
 en tarjetas.
-\capturapendiente{Vista de impresión del informe ejecutivo con datos sintéticos.}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/05-historial.png}
+\caption{Historial de auditorías persistidas con el detalle de la evaluación seleccionada.}\fuente{Elaboración propia}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/06-informe-impresion.png}
+\caption{Vista de impresión del informe ejecutivo con datos sintéticos.}\fuente{Elaboración propia}
+\end{figure}
 
 \section{Alertas de AP sospechoso}
 Abre \textbf{Alertas} para consultar los indicios de punto de acceso sospechoso. Introduce un
@@ -166,7 +190,15 @@ error, y permite reintentar; el navegador no recibe el token del backend.
 \textbf{Referencia y limitaciones} abre el alias público del radio y el contexto para
 interpretar la alerta. Para volver a ver todos los registros, borra el identificador y pulsa
 \textbf{Consultar alertas}.
-\capturapendiente{Filtro de alertas aplicado, con una alerta sospechosa y una de revisión.}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/07-alertas.png}
+\caption{Sección de Alertas con barra de filtro, una alerta sospechosa (\texttt{suspicious}) y una de revisión (\texttt{review}).}\fuente{Elaboración propia}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.38\textwidth]{img/08-alertas-movil.png}
+\caption{Vista responsiva de Alertas en pantalla móvil (\texttt{390x844}).}\fuente{Elaboración propia}
+\end{figure}
 
 \section{Diccionarios y alcances de la API}
 La API local autenticada permite crear y consultar diccionarios de ensayo con
