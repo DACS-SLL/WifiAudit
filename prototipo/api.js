@@ -62,6 +62,14 @@
       if (!local) return { mode: "demonstration", chiefApprovalRequired: false, organization: null, rulesVersion: "demo" };
       return request("/policy/status");
     },
+    async getPolicyRules() {
+      if (!local) throw apiError("demo_only", "El editor de reglas requiere la API local.");
+      return request("/policy/rules");
+    },
+    async savePolicyRules(payload) {
+      if (!local) throw apiError("demo_only", "El editor de reglas requiere la API local.");
+      return request("/policy/rules", { method: "PUT", body: JSON.stringify(payload) });
+    },
     async validateAuthorization({ assetId, authorizationId, scope = "configurationAssessment" }) {
       if (!local) throw apiError("demo_only", "La validación requiere la API local.");
       const permission = await request(`/authorizations/${encodeURIComponent(authorizationId)}/validity?assetId=${encodeURIComponent(assetId)}&scope=${encodeURIComponent(scope)}`);

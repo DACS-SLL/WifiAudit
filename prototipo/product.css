@@ -52,3 +52,13 @@ main{max-width:1600px;padding-top:34px}
 .nav-ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
 .sidebar nav button{align-items:center}
 @media(min-width:901px){#toggle-sidebar{display:none}}
+
+/* Editor de reglas de TI (Configuración) */
+.rule-item{border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:8px 0;background:#fbfdfc}
+.rule-item>summary{cursor:pointer;font-weight:600;color:#123d36;list-style:none}
+.rule-item>summary::-webkit-details-marker{display:none}
+.rule-item>summary::before{content:"▸";margin-right:8px;color:#176e5b}
+.rule-item[open]>summary::before{content:"▾"}
+.rule-item .field{margin-top:10px}
+.field textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;line-height:1.4;min-height:60px;resize:vertical;box-sizing:border-box;background:#fff}
+.field textarea[readonly]{background:#f1f5f3;color:#4a5b55}

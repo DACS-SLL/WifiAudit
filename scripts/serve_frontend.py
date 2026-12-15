@@ -26,6 +26,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         self.forward()
 
+    def do_PUT(self):
+        self.forward()
+
     def do_DELETE(self):
         self.forward()
 

@@ -24,7 +24,9 @@ from backend.models import (
     SuspiciousAlert, SuspiciousAlertInput, SuspiciousAlertPage,
 )
 from backend.rules import evaluate
-from backend.org_policy import load as load_org_policy
+from backend.org_policy import (
+    OrganizationPolicy, load as load_org_policy, template as policy_template, validate as validate_policy,
+)
 
 
 def utc_now():
@@ -90,6 +92,11 @@ def read_job(row):
     record = dict(row)
     record["recovered"] = bool(record["recovered"])
     return record
+
+
+def read_local_rules(connection):
+    row = connection.execute("SELECT value FROM app_config WHERE key = 'evaluationRules'").fetchone()
+    return json.loads(row["value"]) if row else None
 
 
 def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
@@ -166,6 +173,32 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
             "rulesVersion": policy.payload["version"] if policy else "2.0.0",
             "chiefApprovalRequired": installable_mode,
         }
+
+    @app.get(prefix + "/policy/rules", dependencies=dependencies)
+    def get_policy_rules():
+        if policy:
+            return {"source": "signed", "editable": False, **policy.payload}
+        with database.connect() as connection:
+            stored = read_local_rules(connection)
+        payload = stored or policy_template("Laboratorio local")
+        return {"source": "local" if stored else "default", "editable": not installable_mode, **payload}
+
+    @app.put(prefix + "/policy/rules", dependencies=dependencies)
+    def put_policy_rules(body: dict):
+        if installable_mode:
+            fail(409, "policy_locked",
+                 "En modo instalable, las reglas provienen de la política firmada del auditor jefe.")
+        try:
+            validate_policy(body)
+        except ValueError as error:
+            fail(422, "invalid_rules", str(error))
+        with database.connect(write=True) as connection:
+            connection.execute(
+                "INSERT INTO app_config(key, value, updatedAt) VALUES('evaluationRules', ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt",
+                (json.dumps(body, ensure_ascii=False), clock().isoformat()),
+            )
+        return {"source": "local", "editable": True, **body}
 
     @app.post(prefix + "/dictionaries", response_model=DictionaryRecord,
               status_code=201, dependencies=dependencies,
@@ -357,7 +390,9 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
             now = clock()
             valid_authorization(connection, body.authorizationId, body.assetId, body.operation, now)
             start = perf_counter()
-            result = Evaluation.model_validate(evaluator(network)).model_dump()
+            local_rules = None if installable_mode else read_local_rules(connection)
+            evaluation = OrganizationPolicy(local_rules).evaluate(network) if local_rules else evaluator(network)
+            result = Evaluation.model_validate(evaluation).model_dump()
             record = {
                 "id": str(uuid4()), "assetId": body.assetId,
                 "authorizationId": body.authorizationId, "operation": body.operation,

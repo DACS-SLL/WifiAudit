@@ -108,22 +108,56 @@
     const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial, configuracion: config };
     view.innerHTML = state.module === "alertas" ? alertas() : state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
   }
+  const RULE_ORDER = ["N01", "R01", "R02", "U01", "U02", "U03", "R03", "R04"];
+  function ruleEditors(r) {
+    return RULE_ORDER.filter(id => r.rules[id]).map(id => {
+      const rule = r.rules[id];
+      const ro = r.editable ? "" : " readonly";
+      return `<details class="rule-item"><summary><b>${id}</b> · ${esc(levelLabel(rule.level))}</summary><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
+    }).join("");
+  }
   function config() {
-    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>`;
+    const r = state.rules;
+    const rulesCard = !r ? "" : `<section class="card"><div class="section-heading"><div><h3>Reglas de evaluación</h3><p class="mini">${r.editable ? "Define el estándar de seguridad del laboratorio: explicación, recomendaciones y limitaciones de cada regla. La evaluación usa estas reglas." : "Reglas tomadas de la política firmada del auditor jefe (solo lectura)."}</p></div><span class="mini">${esc(r.organization || "")} · ${esc(r.version || "")}</span></div>${ruleEditors(r)}${r.editable ? `<div class="toolbar"><button class="button" data-live="save-rules">Guardar reglas</button><span class="mini" id="notice"></span></div>` : ""}</section>`;
+    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>${rulesCard}`;
   }
   async function refresh() {
     state.loading = true; state.error = ""; render();
     try {
-      const [inventory, audits, policy] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }]);
+      const [inventory, audits, policy, rules] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null]);
       state.inventory = inventory.items;
       state.audits = audits;
       state.policy = policy;
+      state.rules = rules;
       if (!state.inventory.some(item => item.assetId === state.selected)) state.selected = state.inventory[0]?.assetId || null;
     } catch (error) {
       state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null; state.policy = null;
       state.error = error.message;
     } finally { state.loading = false; render(); }
   }
+  async function saveRules() {
+    if (!state.rules?.editable) return;
+    const payload = { organization: state.rules.organization, version: state.rules.version, rules: {} };
+    for (const id of Object.keys(state.rules.rules)) {
+      const base = state.rules.rules[id];
+      const read = field => document.querySelector(`[data-rule="${id}"][data-field="${field}"]`)?.value ?? "";
+      const lines = field => read(field).split("\n").map(line => line.trim()).filter(Boolean);
+      payload.rules[id] = {
+        level: base.level, explanation: read("explanation").trim(),
+        recommendations: lines("recommendations"), limitations: lines("limitations"),
+      };
+    }
+    try {
+      state.rules = await api.savePolicyRules(payload);
+      render();
+      const notice = document.getElementById("notice");
+      if (notice) notice.textContent = "Reglas guardadas; la evaluación ya las usa.";
+    } catch (error) {
+      const notice = document.getElementById("notice");
+      if (notice) notice.textContent = error.message || "No se pudieron guardar las reglas.";
+    }
+  }
+
   async function handleClick(event) {
     const button = event.target.closest("[data-module],[data-live]");
     if (!button) return;
@@ -131,6 +165,7 @@
     if (button.dataset.module || button.dataset.live === "navigate") { state.module = button.dataset.module || button.dataset.target; if (state.module === "alertas") return refreshAlerts(); }
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
+    else if (button.dataset.live === "save-rules") return saveRules();
     else if (button.dataset.live === "refresh-alerts") return refreshAlerts();
     else if (button.dataset.live === "open-audit") state.openAudit = button.dataset.id;
     else if (button.dataset.live === "close-audit") state.openAudit = null;
