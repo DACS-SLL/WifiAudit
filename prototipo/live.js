@@ -192,7 +192,7 @@
     return RULE_ORDER.filter(id => r.rules[id]).map(id => {
       const rule = r.rules[id];
       const ro = r.editable ? "" : " readonly";
-      return `<details class="rule-item"><summary><b>${id}</b> · ${esc(levelLabel(rule.level))}</summary><p class="mini rule-meaning">${esc(RULE_MEANINGS[id] || "")}</p><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
+      return `<details class="rule-item"><summary><b>${id}</b> · ${esc(rule.name || levelLabel(rule.level))}</summary><p class="mini rule-meaning">${esc(RULE_MEANINGS[id] || "")}</p><div class="field"><label>Nombre descriptivo</label><input data-rule="${id}" data-field="name" maxlength="120"${ro} value="${esc(rule.name || "")}"></div><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
     }).join("");
   }
   const ALERT_ORDER = ["unknownRadioForAuthorizedSsid", "securityDowngrade", "securityMismatch", "cipherMismatch", "unexpectedChannel", "abruptSignalChange"];
@@ -238,7 +238,9 @@
       const base = state.rules.rules[id];
       const read = field => document.querySelector(`[data-rule="${id}"][data-field="${field}"]`)?.value ?? "";
       const lines = field => read(field).split("\n").map(line => line.trim()).filter(Boolean);
+      const ruleName = read("name").trim();
       payload.rules[id] = {
+        ...(ruleName ? { name: ruleName } : {}),
         level: base.level, explanation: read("explanation").trim(),
         recommendations: lines("recommendations"), limitations: lines("limitations"),
       };
