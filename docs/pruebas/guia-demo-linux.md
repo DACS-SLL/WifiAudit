@@ -2,6 +2,8 @@
 
 Montaje de la demo en **una sola laptop Linux**: servidor + interfaz + motor. Con el escáner `nmcli` el descubrimiento (RF01–RF03) corre en vivo en Linux, y la captura (RF05) y la recuperación (RF06) se hacen en ese mismo equipo con un adaptador compatible. Uso exclusivo en redes **propias y autorizadas** del laboratorio.
 
+> **La demo se hace desde la rama `feat/uiMarcaVerdeYLimpieza`.** El rediseño aún no está fusionado a `main`, así que todo esto se ejecuta directamente desde esa rama (el paso 2 incluye el `git switch`); no hace falta esperar la fusión del PR #25.
+
 ## 1. Requisitos
 
 - Linux con **NetworkManager** (`nmcli`) y un adaptador WiFi.
@@ -13,7 +15,7 @@ Montaje de la demo en **una sola laptop Linux**: servidor + interfaz + motor. Co
 ```bash
 git clone https://github.com/DACS-SLL/WifiAudit.git
 cd WifiAudit
-git switch feat/uiMarcaVerdeYLimpieza   # hasta que se fusione a main
+git switch feat/uiMarcaVerdeYLimpieza   # rama de la demo, mientras no se fusione a main
 python -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt -c constraints.txt
 ```
