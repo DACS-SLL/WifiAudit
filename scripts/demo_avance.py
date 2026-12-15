@@ -42,6 +42,7 @@ def seed(app, token: str) -> None:
                 "assetId": asset, "actorName": "Operador de demostración",
                 "confirmed": True, "scope": "configurationAssessment",
                 "validForMinutes": 60,
+                "reason": "Evaluación de configuración del radio del laboratorio.",
             })
             assessment.raise_for_status()
             audit = client.post("/api/v1/audits", json={
@@ -53,6 +54,7 @@ def seed(app, token: str) -> None:
                 "assetId": asset, "actorName": "Operador de demostración",
                 "confirmed": True, "scope": "passiveDiscovery",
                 "validForMinutes": 60,
+                "reason": "Descubrimiento pasivo para la vigilancia de alertas.",
             })
             discovery.raise_for_status()
             alert = client.post("/api/v1/alerts", json={

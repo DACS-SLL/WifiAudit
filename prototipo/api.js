@@ -70,6 +70,20 @@
       if (!local) throw apiError("demo_only", "El editor de reglas requiere la API local.");
       return request("/policy/rules", { method: "PUT", body: JSON.stringify(payload) });
     },
+    async listAuthorizations(assetId = "") {
+      if (!local) return [];
+      const query = assetId ? `?assetId=${encodeURIComponent(assetId)}` : "";
+      const payload = await request(`/authorizations${query}`);
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async chiefTokenStatus() {
+      if (!local) return { configured: false, managedExternally: false };
+      return request("/policy/chief-token");
+    },
+    async setChiefToken(payload) {
+      if (!local) throw apiError("demo_only", "La credencial del auditor jefe requiere la API local.");
+      return request("/policy/chief-token", { method: "PUT", body: JSON.stringify(payload) });
+    },
     async validateAuthorization({ assetId, authorizationId, scope = "configurationAssessment" }) {
       if (!local) throw apiError("demo_only", "La validación requiere la API local.");
       const permission = await request(`/authorizations/${encodeURIComponent(authorizationId)}/validity?assetId=${encodeURIComponent(assetId)}&scope=${encodeURIComponent(scope)}`);
@@ -80,14 +94,14 @@
       if (!local) return { items: structuredClone(window.WifiAuditData.networks), simulated: true };
       return { items: await allPages("networks") };
     },
-    async authorize({ assetId, networkId, actorName, confirmed, validForMinutes = 60 }) {
+    async authorize({ assetId, networkId, actorName, confirmed, validForMinutes = 60, reason = "" }) {
       if (!confirmed) {
         throw apiError("confirmation_required", "Debes confirmar propiedad y permiso para este radio.", 422);
       }
       if (!local) return { assetId: assetId || networkId, status: "Autorizada", message: "Permiso simulado para la demostración.", simulated: true };
       const permission = await request("/authorizations", {
         method: "POST",
-        body: JSON.stringify({ assetId, actorName, confirmed: true, scope: "configurationAssessment", validForMinutes })
+        body: JSON.stringify({ assetId, actorName, confirmed: true, scope: "configurationAssessment", validForMinutes, reason })
       });
       if (!permission || typeof permission.id !== "string" || permission.assetId !== assetId || permission.scope !== "configurationAssessment") throw apiError("invalid_response", "La API devolvió una autorización inválida.");
       return permission;

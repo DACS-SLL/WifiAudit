@@ -54,6 +54,7 @@ const click = (live, extra = {}) => listeners.click({ preventDefault() {}, targe
 
   await click("navigate", { target: "autorizacion" });
   element("live-actor").value = "Operador";
+  element("live-reason").value = "Motivo de prueba";
   element("live-minutes").value = "60";
   element("live-consent").checked = true;
   await listeners.submit({ target: { id: "live-authorization" }, preventDefault() {} });

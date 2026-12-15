@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
+import hashlib
 import json
 import os
 import secrets
@@ -18,7 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.database import Database, insert
 from backend.controlled import DictionaryValidationError, MAX_DICTIONARY_BYTES, validate_dictionary
 from backend.models import (
-    Audit, AuditInput, AuditPage, Authorization, AuthorizationInput,
+    Audit, AuditInput, AuditPage, Authorization, AuthorizationInput, AuthorizationPage,
     DictionaryPage, DictionaryRecord, ErrorResponse, Evaluation, Job, JobInput, JobPage,
     Network, NetworkInput, NetworkPage,
     SuspiciousAlert, SuspiciousAlertInput, SuspiciousAlertPage,
@@ -99,6 +100,26 @@ def read_local_rules(connection):
     return json.loads(row["value"]) if row else None
 
 
+SENSITIVE_SCOPES = {"controlledCapture", "controlledCredentialTest"}
+
+
+def _chief_digest(salt, provided):
+    return hashlib.sha256((salt + provided).encode("utf-8")).hexdigest()
+
+
+def read_chief_hash(connection):
+    row = connection.execute("SELECT value FROM app_config WHERE key = 'chiefTokenHash'").fetchone()
+    return row["value"] if row else None
+
+
+def verify_local_chief(connection, provided):
+    stored = read_chief_hash(connection)
+    if not stored or not provided:
+        return False
+    salt, _, digest = stored.partition("$")
+    return bool(digest) and secrets.compare_digest(_chief_digest(salt, provided), digest)
+
+
 def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
     token = token if token is not None else os.getenv("WIFIAUDIT_API_TOKEN", "")
     if len(token) < 32:
@@ -167,11 +188,15 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
 
     @app.get(prefix + "/policy/status", dependencies=dependencies)
     def policy_status():
+        with database.connect() as connection:
+            chief_configured = read_chief_hash(connection) is not None
         return {
             "mode": "installable" if installable_mode else "demonstration",
             "organization": policy.payload["organization"] if policy else None,
             "rulesVersion": policy.payload["version"] if policy else "2.0.0",
             "chiefApprovalRequired": installable_mode,
+            "chiefTokenConfigured": chief_configured,
+            "gatedScopes": sorted(SENSITIVE_SCOPES),
         }
 
     @app.get(prefix + "/policy/rules", dependencies=dependencies)
@@ -199,6 +224,36 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
                 (json.dumps(body, ensure_ascii=False), clock().isoformat()),
             )
         return {"source": "local", "editable": True, **body}
+
+    @app.get(prefix + "/policy/chief-token", dependencies=dependencies)
+    def chief_token_status():
+        with database.connect() as connection:
+            configured = read_chief_hash(connection) is not None
+        return {"configured": configured, "managedExternally": installable_mode,
+                "gatedScopes": sorted(SENSITIVE_SCOPES)}
+
+    @app.put(prefix + "/policy/chief-token", dependencies=dependencies)
+    def set_chief_token(body: dict):
+        if installable_mode:
+            fail(409, "policy_locked",
+                 "En modo instalable, la credencial del auditor jefe se configura fuera de la aplicación.")
+        new_token = str(body.get("token") or "").strip()
+        current = str(body.get("currentToken") or "").strip()
+        with database.connect(write=True) as connection:
+            if read_chief_hash(connection) is not None and not verify_local_chief(connection, current):
+                fail(403, "chief_token_mismatch", "La credencial actual del auditor jefe no coincide.")
+            if not new_token:
+                connection.execute("DELETE FROM app_config WHERE key = 'chiefTokenHash'")
+                return {"configured": False}
+            if len(new_token) < 12:
+                fail(422, "weak_chief_token", "La credencial del auditor jefe debe tener al menos 12 caracteres.")
+            salt = secrets.token_hex(8)
+            connection.execute(
+                "INSERT INTO app_config(key, value, updatedAt) VALUES('chiefTokenHash', ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt",
+                (f"{salt}${_chief_digest(salt, new_token)}", clock().isoformat()),
+            )
+        return {"configured": True}
 
     @app.post(prefix + "/dictionaries", response_model=DictionaryRecord,
               status_code=201, dependencies=dependencies,
@@ -345,9 +400,14 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
               status_code=201, dependencies=dependencies)
     def authorize(body: AuthorizationInput,
                   chief_credential: str | None = Header(default=None, alias="X-WiFiAudit-Chief-Token")):
-        if installable_mode and (chief_credential is None or not secrets.compare_digest(chief_credential, chief_token)):
-            fail(403, "chief_approval_required", "La autorización requiere la credencial del auditor jefe.")
         with database.connect(write=True) as connection:
+            if installable_mode:
+                if chief_credential is None or not secrets.compare_digest(chief_credential, chief_token):
+                    fail(403, "chief_approval_required", "La autorización requiere la credencial del auditor jefe.")
+            elif body.scope in SENSITIVE_SCOPES and read_chief_hash(connection) is not None:
+                if not verify_local_chief(connection, chief_credential):
+                    fail(403, "chief_approval_required",
+                         "Este alcance requiere la credencial del auditor jefe configurada en el laboratorio.")
             if body.scope != "passiveDiscovery":
                 latest_observation(connection, body.assetId)
             now = clock()
@@ -355,10 +415,20 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
                 "id": str(uuid4()), "assetId": body.assetId, "actorName": body.actorName,
                 "scope": body.scope, "grantedAt": now.isoformat(),
                 "expiresAt": (now + timedelta(minutes=body.validForMinutes)).isoformat(),
-                "revokedAt": None,
+                "revokedAt": None, "reason": body.reason.strip(),
             }
             insert(connection, "authorizations", record)
         return record
+
+    @app.get(prefix + "/authorizations", response_model=AuthorizationPage, dependencies=dependencies)
+    def list_authorizations(assetId: str | None = None, limit: int = Query(50, ge=1, le=100),
+                            offset: int = Query(0, ge=0)):
+        with database.connect() as connection:
+            where, params = ("WHERE assetId = ?", [assetId]) if assetId else ("", [])
+            rows = connection.execute(
+                f"SELECT * FROM authorizations {where} ORDER BY grantedAt DESC, id DESC LIMIT ? OFFSET ?",
+                [*params, limit, offset]).fetchall()
+        return {"items": [dict(row) for row in rows], "limit": limit, "offset": offset}
 
     @app.post(prefix + "/authorizations/{identity}/revoke", response_model=Authorization,
               dependencies=dependencies)

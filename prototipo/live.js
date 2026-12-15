@@ -68,7 +68,7 @@
     if (!current()) return `<h2>Autorización</h2><p>Primero debe existir un radio en el inventario.</p>`;
     const permission = state.permissions.get(state.selected);
     if (state.policy?.chiefApprovalRequired) return `<h2>Autorización del auditor jefe</h2><p class="lead">Organización: ${esc(state.policy.organization)} · reglas ${esc(state.policy.rulesVersion)}.</p><div class="notice">El auditor jefe registra el permiso fuera del navegador con su credencial privada. El token del jefe nunca se introduce en esta página.</div><div class="card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><p>Entrega al jefe el identificador <b>${esc(state.selected)}</b> y el alcance <code>configurationAssessment</code>. Cuando él registre el permiso, introduce aquí el ID que te comunique.</p><form id="live-permission-link"><div class="field"><label for="live-permission-id">ID del permiso aprobado</label><input id="live-permission-id" required maxlength="80" autocomplete="off"></div><button class="button">Comprobar permiso</button></form></div>${permission ? chiefPermissionSummary(permission) : ""}`;
-    return `<h2>Autorización de evaluación</h2><p class="lead">Confirma el permiso para el radio seleccionado. El backend comprobará el alcance y la vigencia al evaluar.</p><div class="notice">Uso exclusivo con radios propios y autorización del laboratorio. La declaración del operador no verifica su identidad.</div><form id="live-authorization" class="card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><div class="field"><label for="live-actor">Nombre del operador que confirma</label><input id="live-actor" name="actorName" required maxlength="120"></div><div class="field"><label for="live-minutes">Vigencia en minutos</label><input id="live-minutes" name="minutes" type="number" min="1" max="1440" value="60" required></div><label class="check"><input id="live-consent" name="confirmed" type="checkbox" required><span>Confirmo propiedad y permiso para evaluar este radio.</span></label><button class="button">Registrar permiso</button></form>${permission ? `<div class="status"><b>Permiso registrado en esta sesión.</b> Vence: ${esc(date(permission.expiresAt))}. El backend confirmará su validez al evaluar; puede haber sido revocado.</div>` : ""}`;
+    return `<h2>Autorización de evaluación</h2><p class="lead">Confirma el permiso para el radio seleccionado. El backend comprobará el alcance y la vigencia al evaluar.</p><div class="notice">Uso exclusivo con radios propios y autorización del laboratorio. La declaración del operador no verifica su identidad.</div><form id="live-authorization" class="card"><div class="field"><label for="live-asset">Radio</label><select id="live-asset">${selectedOptions()}</select></div><div class="field"><label for="live-actor">Nombre del operador que confirma</label><input id="live-actor" name="actorName" required maxlength="120"></div><div class="field"><label for="live-minutes">Vigencia en minutos</label><input id="live-minutes" name="minutes" type="number" min="1" max="1440" value="60" required></div><div class="field"><label for="live-reason">Motivo del permiso (queda en el registro)</label><input id="live-reason" name="reason" required maxlength="300" placeholder="Para qué se autoriza este radio"></div><label class="check"><input id="live-consent" name="confirmed" type="checkbox" required><span>Confirmo propiedad y permiso para evaluar este radio.</span></label><button class="button">Registrar permiso</button></form>${permission ? `<div class="status"><b>Permiso registrado en esta sesión.</b> Vence: ${esc(date(permission.expiresAt))}. El backend confirmará su validez al evaluar; puede haber sido revocado.</div>` : ""}${permitLog()}`;
   }
   function evaluacion() {
     const item = current();
@@ -108,6 +108,16 @@
     const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial, configuracion: config };
     view.innerHTML = state.module === "alertas" ? alertas() : state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
   }
+  function scopeLabel(scope) {
+    return ({ passiveDiscovery: "Descubrimiento pasivo", configurationAssessment: "Evaluación de configuración",
+      controlledCapture: "Captura controlada", controlledCredentialTest: "Prueba de credenciales" })[scope] || scope;
+  }
+  function permitLog() {
+    const list = (state.authorizations || []).filter(a => a.assetId === state.selected);
+    if (!list.length) return `<section class="card"><h3>Registro de permisos</h3><p class="mini">Aún no hay permisos registrados para este radio.</p></section>`;
+    const rows = list.map(a => `<tr><td>${esc(scopeLabel(a.scope))}</td><td>${esc(a.actorName)}</td><td>${esc(a.reason || "—")}</td><td>${esc(date(a.grantedAt))}</td><td>${a.revokedAt ? "Revocado" : "Vigente hasta " + esc(date(a.expiresAt))}</td></tr>`).join("");
+    return `<section class="card"><h3>Registro de permisos</h3><p class="mini">Cada permiso queda registrado con su motivo, operador y vigencia.</p><table class="permit-table"><thead><tr><th>Alcance</th><th>Operador</th><th>Motivo</th><th>Otorgado</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }
   const RULE_ORDER = ["N01", "R01", "R02", "U01", "U02", "U03", "R03", "R04"];
   function ruleEditors(r) {
     return RULE_ORDER.filter(id => r.rules[id]).map(id => {
@@ -118,17 +128,22 @@
   }
   function config() {
     const r = state.rules;
+    const ct = state.policy || {};
+    const chiefCard = ct.chiefApprovalRequired
+      ? `<section class="card"><h3>Credencial del auditor jefe</h3><p class="mini">En modo instalable, la credencial se gestiona fuera de la aplicación.</p></section>`
+      : `<section class="card"><div class="section-heading"><div><h3>Credencial del auditor jefe</h3><p class="mini">Protege los alcances sensibles (captura y prueba de credenciales): cuando está configurada, otorgarlos exige esta credencial.</p></div><span class="mini">${ct.chiefTokenConfigured ? "Configurada" : "Sin configurar"}</span></div><div class="chief-form">${ct.chiefTokenConfigured ? `<div class="field"><label for="chief-current">Credencial actual</label><input id="chief-current" type="password" autocomplete="off"></div>` : ""}<div class="field"><label for="chief-new">${ct.chiefTokenConfigured ? "Nueva credencial" : "Credencial"} (mín. 12 caracteres)</label><input id="chief-new" type="password" autocomplete="off" minlength="12"></div><div class="toolbar"><button class="button" data-live="save-chief-token">${ct.chiefTokenConfigured ? "Actualizar" : "Configurar"}</button>${ct.chiefTokenConfigured ? `<button class="button secondary" data-live="clear-chief-token">Quitar</button>` : ""}<span class="mini" id="chief-notice"></span></div></div></section>`;
     const rulesCard = !r ? "" : `<section class="card"><div class="section-heading"><div><h3>Reglas de evaluación</h3><p class="mini">${r.editable ? "Define el estándar de seguridad del laboratorio: explicación, recomendaciones y limitaciones de cada regla. La evaluación usa estas reglas." : "Reglas tomadas de la política firmada del auditor jefe (solo lectura)."}</p></div><span class="mini">${esc(r.organization || "")} · ${esc(r.version || "")}</span></div>${ruleEditors(r)}${r.editable ? `<div class="toolbar"><button class="button" data-live="save-rules">Guardar reglas</button><span class="mini" id="notice"></span></div>` : ""}</section>`;
-    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>${rulesCard}`;
+    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>${chiefCard}${rulesCard}`;
   }
   async function refresh() {
     state.loading = true; state.error = ""; render();
     try {
-      const [inventory, audits, policy, rules] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null]);
+      const [inventory, audits, policy, rules, authorizations] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null, api.listAuthorizations ? api.listAuthorizations().catch(() => []) : []]);
       state.inventory = inventory.items;
       state.audits = audits;
       state.policy = policy;
       state.rules = rules;
+      state.authorizations = authorizations;
       if (!state.inventory.some(item => item.assetId === state.selected)) state.selected = state.inventory[0]?.assetId || null;
     } catch (error) {
       state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null; state.policy = null;
@@ -158,6 +173,26 @@
     }
   }
 
+  async function saveChiefToken(clear) {
+    const token = clear ? "" : (document.getElementById("chief-new")?.value || "");
+    const currentToken = document.getElementById("chief-current")?.value || "";
+    if (!clear && token.length < 12) {
+      const n = document.getElementById("chief-notice");
+      if (n) n.textContent = "La credencial debe tener al menos 12 caracteres.";
+      return;
+    }
+    try {
+      const res = await api.setChiefToken({ token, currentToken });
+      state.policy = { ...state.policy, chiefTokenConfigured: res.configured };
+      render();
+      const n = document.getElementById("chief-notice");
+      if (n) n.textContent = res.configured ? "Credencial del auditor jefe configurada." : "Credencial retirada.";
+    } catch (error) {
+      const n = document.getElementById("chief-notice");
+      if (n) n.textContent = error.message || "No se pudo guardar la credencial.";
+    }
+  }
+
   async function handleClick(event) {
     const button = event.target.closest("[data-module],[data-live]");
     if (!button) return;
@@ -166,6 +201,8 @@
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
     else if (button.dataset.live === "save-rules") return saveRules();
+    else if (button.dataset.live === "save-chief-token") return saveChiefToken(false);
+    else if (button.dataset.live === "clear-chief-token") return saveChiefToken(true);
     else if (button.dataset.live === "refresh-alerts") return refreshAlerts();
     else if (button.dataset.live === "open-audit") state.openAudit = button.dataset.id;
     else if (button.dataset.live === "close-audit") state.openAudit = null;
@@ -206,13 +243,15 @@
     if (event.target.id !== "live-authorization") return;
     event.preventDefault();
     const actorName = document.getElementById("live-actor").value.trim();
+    const reason = document.getElementById("live-reason").value.trim();
     const validForMinutes = Number(document.getElementById("live-minutes").value);
-    if (!actorName || !Number.isInteger(validForMinutes) || validForMinutes < 1 || validForMinutes > 1440) return;
+    if (!actorName || !reason || !Number.isInteger(validForMinutes) || validForMinutes < 1 || validForMinutes > 1440) return;
     const assetId = state.selected;
     try {
-      const permission = await api.authorize({ assetId, actorName, validForMinutes, confirmed: document.getElementById("live-consent").checked });
+      const permission = await api.authorize({ assetId, actorName, validForMinutes, reason, confirmed: document.getElementById("live-consent").checked });
       if (permission.assetId !== assetId || !permission.id) throw new Error("La respuesta de autorización no corresponde al radio seleccionado.");
       state.permissions.set(assetId, permission);
+      state.authorizations = [permission, ...(state.authorizations || [])];
       state.module = "evaluacion";
       document.getElementById("notice").textContent = "Permiso registrado; el backend verificará su vigencia al evaluar.";
     } catch (error) { document.getElementById("notice").textContent = error.message; }

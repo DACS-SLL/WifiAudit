@@ -68,6 +68,7 @@ class AuthorizationInput(Model):
     actorName: str = Field(min_length=1, max_length=120)
     scope: Literal["passiveDiscovery", "configurationAssessment", "controlledCapture", "controlledCredentialTest"]
     validForMinutes: int = Field(default=60, strict=True, ge=1, le=1440)
+    reason: str = Field(default="", max_length=300)
 
     @field_validator("confirmed")
     @classmethod
@@ -85,6 +86,7 @@ class Authorization(Model):
     grantedAt: str
     expiresAt: str
     revokedAt: str | None
+    reason: str = ""
 
 
 class SuspiciousAlertInput(Model):
@@ -171,6 +173,12 @@ class NetworkPage(Model):
 
 class AuditPage(Model):
     items: list[Audit]
+    limit: int
+    offset: int
+
+
+class AuthorizationPage(Model):
+    items: list[Authorization]
     limit: int
     offset: int
 
