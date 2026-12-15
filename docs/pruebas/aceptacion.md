@@ -1,6 +1,6 @@
 # Matriz de aceptación del avance — WiFiAudit
 
-**Corte:** 15 de diciembre de 2026. **Revisor de aceptación:** Daniel Casas. Esta matriz separa las funciones reproducibles con datos sintéticos de las que necesitan una prueba física o una integración pendiente. «Parcial» no equivale a requisito aprobado. El rediseño de interfaz —editor de reglas de TI, permiso reforzado, gestión de diccionarios, registro de pruebas y alertas ancladas al estándar— está en el PR #25, pendiente de fusión y de la revisión visual final de Daniel.
+**Corte:** 15 de diciembre de 2026. **Revisor de aceptación:** Daniel Casas. Esta matriz separa las funciones reproducibles con datos sintéticos de las que necesitan una prueba física o una integración pendiente. «Parcial» no equivale a requisito aprobado. El rediseño de interfaz —editor de reglas de TI, permiso reforzado, gestión de diccionarios, registro de pruebas y alertas ancladas al estándar— está en el PR #25. **Daniel revisó y aprobó los 15 RF el 15/12/2026** (interfaz incluida); queda la fusión del PR.
 
 | RF | Requisito | Evidencia disponible | Estado para el avance |
 | --- | --- | --- | --- |
@@ -24,8 +24,8 @@
 
 1. ~~Daniel debe completar EP4 con router y cliente propios, permiso `controlledCapture` vigente y evidencia saneada.~~ **Hecho el 11/12/2026** (captura `completed`, Linux con MediaTek MT7921; evidencia saneada en `captura.md`). RF05 queda demostrado.
 2. ~~Enyelbert debe validar detección y alertas EP5 en escenario controlado, incluidos cambios legítimos y falsos positivos.~~ **Hecho el 12/12/2026** (evidencia de campo saneada en [ep5-laboratorio.md](ep5-laboratorio.md#evidencia-de-campo-12122026); RF09 demostrado).
-3. Álvaro debe cerrar el diseño Audit Ledger, el manual publicable, la presentación de permisos y los informes en escritorio y móvil. *(El rediseño de interfaz y la presentación del permiso avanzan en el PR #25, pendiente de revisión visual y de fusión; el informe ejecutivo final de RF13 sigue pendiente.)*
+3. ~~Álvaro debe cerrar el diseño Audit Ledger, el manual publicable, la presentación de permisos y los informes en escritorio y móvil.~~ **Hecho**: rediseño de interfaz, presentación del permiso (motivo + registro) e informes —por auditoría y ejecutivo consolidado del laboratorio— en el PR #25; manual actualizado con capturas nuevas. Revisión visual aprobada por Daniel el 15/12/2026.
 4. ~~DC5 y `/jobs` requieren contrato, implementación y pruebas antes de declarar RF06 y RF08 cumplidos.~~ **Hecho**: contrato DC5, `/jobs`, motor de diccionario y ejecutor local con pruebas, y corrida de campo de RF06 del 12/12/2026 (`recovered: true`, evidencia saneada en [rf06-laboratorio.md](rf06-laboratorio.md#evidencia-de-campo-12122026)).
-5. Daniel debe revisar los resultados de cada RF contra el commit exacto de la versión presentada. Las pruebas sintéticas no se deben presentar como mediciones WiFi reales.
+5. ~~Daniel debe revisar los resultados de cada RF contra el commit exacto de la versión presentada.~~ **Hecho**: Daniel revisó y **aprobó los 15 RF el 15/12/2026** sobre el PR #25 (rama `feat/uiMarcaVerdeYLimpieza`); queda la fusión del PR. Recordatorio vigente: las pruebas sintéticas no se presentan como mediciones WiFi reales.
 
 La demostración reproducible del avance se ejecuta con `python -m scripts.demo_avance --check` y `python -m scripts.demo_avance`; consulta el [README](../../README.md) para instalación. Las evidencias específicas se conservan en `docs/pruebas/` y los tests automatizados en `tests/` y `prototipo/tests/`.

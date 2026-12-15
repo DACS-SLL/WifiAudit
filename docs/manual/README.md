@@ -45,10 +45,11 @@ La señal puede aparecer como porcentaje, dBm o ambas. La interfaz no convierte 
 1. En Inventario, pulsa **Seleccionar radio**.
 2. En **Autorización**, escribe el nombre del operador que declara el permiso.
 3. Indica una vigencia entre 1 y 1440 minutos.
-4. Marca la confirmación de propiedad y permiso.
-5. Pulsa **Registrar permiso**.
+4. Escribe el **motivo del permiso**; queda en el registro.
+5. Marca la confirmación de propiedad y permiso.
+6. Pulsa **Registrar permiso**.
 
-El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios.
+El permiso se vincula al `assetId`, al alcance `configurationAssessment` y a su fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no habilita otros radios. Cada permiso queda en el **Registro de permisos** de la pantalla, con alcance, operador, motivo y vigencia. Para los alcances sensibles (captura y prueba de credenciales), el laboratorio puede exigir la credencial del auditor jefe configurada en **Configuración**.
 
 En el modo instalable, el jefe registra el permiso mediante la herramienta local privada. La pantalla pide únicamente el ID del permiso y consulta su vigencia; nunca solicita la credencial del jefe. Sin política firmada el backend de ese modo no arranca.
 
@@ -56,11 +57,11 @@ En el modo instalable, el jefe registra el permiso mediante la herramienta local
 
 ## 5. Evaluación de seguridad
 
-En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado **Completada** (`completed` en el registro TXT) indica que la evaluación terminó; no significa que la red sea segura.
+En **Evaluación** selecciona el radio y pulsa **Evaluar con permiso registrado**. La clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones vienen del backend. El estado **Completada** (`completed` en el log de auditoría) indica que la evaluación terminó; no significa que la red sea segura.
 
-La pantalla presenta primero el nivel, el motivo y la acción recomendada. **Ver evidencia y límites** muestra regla, versión y limitaciones técnicas. En el modo instalable el auditor jefe debe registrar las ocho reglas con sus recomendaciones y limitaciones antes del arranque; sus cambios quedan versionados en las nuevas auditorías.
+La pantalla presenta primero el nivel, el motivo y la acción recomendada. **Ver evidencia y límites** muestra regla, versión y limitaciones técnicas. En modo local, el personal de TI edita las ocho reglas —con un nombre descriptivo, explicación, recomendaciones y limitaciones— desde **Configuración**; en modo instalable las registra el auditor jefe con su credencial. Los cambios quedan versionados en las nuevas auditorías.
 
-Esta versión solo evalúa metadatos de configuración. La interfaz local no ofrece `/jobs`, captura inalámbrica, pruebas activas ni cancelación. Los permisos de alcance controlado no ejecutan esas operaciones.
+La evaluación solo usa metadatos de configuración. La captura inalámbrica y la recuperación de credenciales las ejecuta el motor del laboratorio fuera del navegador; la interfaz muestra sus resultados (**Prueba controlada**) y administra los **Diccionarios**, pero no ejecuta esas operaciones.
 
 ## 6. Historial y detalle de auditorías
 
@@ -68,9 +69,9 @@ Abre **Historial de auditorías** para consultar la lista cronológica de regist
 
 Para verificar persistencia, actualiza la página o reinicia el frontend local y vuelve a abrir el historial. Una auditoría completada debe mantenerse porque se guarda en la base local del backend, no en el navegador.
 
-Para descargar un registro, abre **Ver resultado** de la auditoría elegida y pulsa **Descargar registro TXT**. El archivo incluye una referencia SHA-256 del ID de auditoría y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión, hallazgos, recomendaciones y limitaciones. Al final contiene eventos con fecha ISO 8601 UTC, nivel y campos con nombres consistentes. El nombre incorpora la referencia de auditoría para distinguir descargas.
+Para descargar un registro, abre **Ver resultado** de la auditoría elegida y pulsa **Descargar log (JSON Lines)**. El archivo es un registro estructurado —un evento JSON por línea, alineado con **NIST SP 800-53 AU-3**— con una referencia SHA-256 del ID de auditoría, un alias SHA-256 del radio, el alcance, marcas de tiempo ISO 8601 UTC, la regla, el resultado y el hallazgo saneado. Es el log técnico, distinto del informe ejecutivo. El nombre incorpora la referencia de auditoría para distinguir descargas.
 
-**Vista de impresión / PDF** abre el informe de esa misma auditoría. Pulsa **Imprimir o guardar como PDF** y elige el destino en el diálogo del navegador. Usa **Cerrar** o Escape para volver al detalle. Resume nivel, hallazgo, acciones y límites. Ambos formatos se basan en metadatos de configuración y omiten el SSID, identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
+**Vista de impresión / PDF** abre el informe ejecutivo de esa misma auditoría. Pulsa **Imprimir o guardar como PDF** y elige el destino en el diálogo del navegador. Usa **Cerrar** o Escape para volver al detalle. Resume nivel, hallazgo, acciones y límites. Además, desde el **Panel**, **Informe ejecutivo** genera un informe consolidado del laboratorio (resumen por nivel y radios que requieren atención), también imprimible a PDF. Todos se basan en metadatos de configuración y omiten el SSID, el identificador original del radio y otros datos sensibles; el PDF no se genera en el servidor.
 
 El alias es seudónimo, no anonimización irreversible: si el identificador original es predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco garantizan detectar todos los datos sensibles; revisa el informe antes de compartirlo.
 
@@ -80,9 +81,9 @@ En móvil o tablet, el botón de tres líneas muestra el panel lateral. En móvi
 
 ## 7. Diccionarios y alcances disponibles en la API 0.3.1
 
-La API local autenticada permite crear y consultar diccionarios de ensayo con `POST /api/v1/dictionaries?name=...`, `GET /api/v1/dictionaries` y `GET /api/v1/dictionaries/{id}`; `DELETE /api/v1/dictionaries/{id}` retira el contenido y conserva sus metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y 1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica: respaldos y archivos SQLite/WAL pueden conservar restos. Estas operaciones aún no están integradas en la interfaz local.
+La API local autenticada permite crear y consultar diccionarios de ensayo con `POST /api/v1/dictionaries?name=...`, `GET /api/v1/dictionaries` y `GET /api/v1/dictionaries/{id}`; `DELETE /api/v1/dictionaries/{id}` retira el contenido y conserva sus metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y 1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica: respaldos y archivos SQLite/WAL pueden conservar restos. Estas operaciones ya están integradas en la interfaz local (módulo **Diccionarios**: cargar, listar, corregir y retirar).
 
-La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `controlledCapture` y `controlledCredentialTest`. El primero puede registrarse antes de la observación; los demás requieren un radio existente. La interfaz local solo registra permisos `configurationAssessment`; la API permite revocarlos y consultar la vigencia de `passiveDiscovery` o `configurationAssessment`. Los alcances controlados no ejecutan captura ni pruebas de credenciales.
+La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `controlledCapture` y `controlledCredentialTest`. El primero puede registrarse antes de la observación; los demás requieren un radio existente. La interfaz local registra permisos `configurationAssessment` desde Autorización y muestra el registro de pruebas controladas (`/jobs`) en **Prueba controlada**; la API permite revocar permisos y consultar la vigencia de `passiveDiscovery` o `configurationAssessment`. Los alcances controlados no ejecutan captura ni pruebas de credenciales desde el navegador: eso corre en el motor.
 
 ## 8. Mensajes y solución de problemas
 
@@ -95,8 +96,8 @@ La API admite los alcances `passiveDiscovery`, `configurationAssessment`, `contr
 
 ## 9. Limitaciones conocidas
 
-- La API también dispone de gestión de diccionarios y alcances controlados; la interfaz local aún no los gestiona.
-- `/jobs`, captura y cancelación no están disponibles en la interfaz local; los alcances controlados no ejecutan operaciones.
+- La gestión de diccionarios y el registro de pruebas controladas (`/jobs`) ya están en la interfaz local.
+- La captura y la recuperación de credenciales las ejecuta el motor del laboratorio, fuera del navegador; la interfaz solo muestra sus resultados.
 - Los datos sintéticos sirven para verificar integración y no demuestran una medición de campo.
 - No se guardan secretos, tokens, contraseñas, MAC, BSSID o direcciones IP en evidencias compartidas.
 
@@ -108,7 +109,7 @@ En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`
 
 ![Filtro de alertas aplicado en móvil con datos sintéticos](capturas/am7-alertas-movil.jpg)
 
-RF09 cuenta con evidencia sintética de la interfaz. La validación de campo continúa pendiente. RF05 (captura física), RF06 (prueba de credenciales) y RF08 (resultado de recuperación) permanecen pendientes.
+RF09 cuenta con validación de campo saneada (12/12/2026); en la interfaz, cada indicio se ancla al estándar que define el personal de TI, con su significado y la acción recomendada. RF05 (captura física) y RF06/RF08 (recuperación de credenciales y su resultado) también cuentan con evidencia de campo saneada (11–12/12/2026).
 
 ## 11. Evidencia de revisión de AM7
 
