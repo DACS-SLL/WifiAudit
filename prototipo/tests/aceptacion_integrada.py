@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory() as tmp:
    for audit in audits:
     page.locator(f'.history-table [data-live="open-audit"][data-id="{audit["id"]}"]').click()
     with page.expect_download() as info:
-     page.get_by_role('button', name='Descargar registro TXT').click()
+     page.get_by_role('button', name='Descargar log (JSON Lines)').click()
     download=info.value; content=Path(download.path()).read_text(encoding='utf-8');digest=hashlib.sha256(audit['id'].encode()).hexdigest();assert digest in download.suggested_filename and digest in content;names.append(download.suggested_filename)
    assert len(set(names))==2
    browser.close()

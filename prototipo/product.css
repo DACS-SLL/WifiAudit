@@ -78,3 +78,12 @@ main{max-width:1600px;padding-top:34px}
 .executive-report .permit-table th{background:#eef6f2}
 .exec-attention{border-left:3px solid #176e5b;padding:2px 0 2px 12px;margin:12px 0}
 .exec-attention>b{display:block;margin-bottom:4px}
+
+/* RF09: recomendación de alerta más visible · RF07: acciones de diccionario */
+.alert-indicators{list-style:none;padding-left:0;margin:6px 0 0}
+.alert-indicator{margin:12px 0}
+.alert-indicator>b{display:block}
+.alert-indicator .mini{margin:3px 0 0}
+.alert-action{margin:6px 0 0;background:#e5f4ee;border-left:3px solid #176e5b;border-radius:6px;padding:8px 11px;font-size:13px;color:#16463b}
+.alert-action>span{display:block;font-weight:700;color:#125548;font-size:10px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
+.permit-actions{white-space:nowrap}

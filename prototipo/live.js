@@ -14,7 +14,7 @@
   const auditIsCurrent = (audit, item) => !item?.observedAt || !audit?.networkSnapshot?.observedAt || new Date(audit.networkSnapshot.observedAt) >= new Date(item.observedAt);
   const risk = (level, suffix = "") => `<span class="risk-tag ${levelClass(level)}">${esc(levelLabel(level))}${suffix ? ` · ${esc(suffix)}` : ""}</span>`;
   const detailList = (title, entries) => `<div class="finding-list"><h4>${title}</h4><ul>${entries.map(entry => `<li>${esc(entry)}</li>`).join("")}</ul></div>`;
-  const result = audit => `<article class="assessment card"><div class="assessment-head"><div><p class="eyebrow">EVALUACIÓN REGISTRADA</p><h3>${esc(audit.assetId)}</h3><p class="mini">${esc(date(audit.startedAt))} · ${esc(auditStatus(audit.status))} · ${esc(Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "Duración no disponible")}</p></div>${risk(audit.result?.level)}</div><p class="assessment-explanation">${esc(audit.result?.explanation || "Sin explicación")}</p>${detailList("Qué hacer", audit.result?.recommendations || [])}<details class="assessment-details"><summary>Ver evidencia y límites</summary><p>Operación ${esc(audit.operation)} · regla ${esc(audit.result?.ruleId || "—")} · versión ${esc(audit.result?.rulesVersion || "—")}</p>${detailList("Limitaciones", audit.result?.limitations || [])}</details><div class="assessment-actions"><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar registro TXT</button><button class="button secondary" data-live="print-report" data-id="${esc(audit.id)}">Vista de impresión / PDF</button></div></article>`;
+  const result = audit => `<article class="assessment card"><div class="assessment-head"><div><p class="eyebrow">EVALUACIÓN REGISTRADA</p><h3>${esc(audit.assetId)}</h3><p class="mini">${esc(date(audit.startedAt))} · ${esc(auditStatus(audit.status))} · ${esc(Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "Duración no disponible")}</p></div>${risk(audit.result?.level)}</div><p class="assessment-explanation">${esc(audit.result?.explanation || "Sin explicación")}</p>${detailList("Qué hacer", audit.result?.recommendations || [])}<details class="assessment-details"><summary>Ver evidencia y límites</summary><p>Operación ${esc(audit.operation)} · regla ${esc(audit.result?.ruleId || "—")} · versión ${esc(audit.result?.rulesVersion || "—")}</p>${detailList("Limitaciones", audit.result?.limitations || [])}</details><div class="assessment-actions"><button class="button secondary" data-live="download-report" data-id="${esc(audit.id)}">Descargar log (JSON Lines)</button><button class="button secondary" data-live="print-report" data-id="${esc(audit.id)}">Vista de impresión / PDF</button></div></article>`;
   const redact = (audit, value) => {
     let text = String(value ?? "No disponible");
     for (const sensitive of [audit.assetId, audit.authorizationId, audit.networkSnapshot?.ssid]) {
@@ -31,15 +31,32 @@
     return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
   };
   async function downloadReport(audit) {
+    // Registro de auditoría en JSON Lines (un evento por línea), saneado.
+    // Formato estructurado alineado con NIST SP 800-53 AU-3 (contenido del registro):
+    // qué evento, cuándo (ISO 8601 UTC), origen, resultado y referencias. Es el log
+    // técnico, distinto del informe ejecutivo (vista de impresión / PDF).
     const auditRef = await digest(audit.id);
     const radioRef = await digest(audit.assetId);
     const clean = value => redact(audit, value);
-    const lines = ["WiFiAudit — Informe de evaluación", `Referencia de auditoría (SHA-256 del ID): ${auditRef}`, `Alias del radio (SHA-256 del ID): ${radioRef}`, `Alcance: ${clean(audit.operation)}`, `Inicio: ${clean(date(audit.startedAt))}`, `Fin: ${clean(date(audit.finishedAt))}`, `Duración: ${Number.isFinite(audit.durationMs) ? `${audit.durationMs} ms` : "No disponible"}`, `Estado: ${clean(audit.status)}`, `Regla: ${clean(audit.result?.ruleId)}`, `Versión de reglas: ${clean(audit.result?.rulesVersion)}`, "Evidencia: metadatos de configuración; sin captura inalámbrica.", "", "Hallazgos:", `Nivel: ${clean(audit.result?.level)}`, `Resultado: ${clean(audit.result?.explanation)}`, "", "Recomendaciones:", ...(audit.result?.recommendations || []).map(x => `- ${clean(x)}`), "", "Limitaciones:", ...(audit.result?.limitations || []).map(x => `- ${clean(x)}`)];
-    const log = (time, event, value) => `${time ? new Date(time).toISOString() : new Date().toISOString()} INFO event=${event} auditRef=${auditRef} radioRef=${radioRef} value=${JSON.stringify(clean(value))}`;
-    if (audit.networkSnapshot?.source === "synthetic") lines.push("", "Origen: datos sintéticos de demostración.");
-    lines.push("", "Registro de eventos (UTC, ISO 8601):", log(audit.startedAt, "audit.started", audit.operation), log(audit.finishedAt, "audit.finished", audit.status), log(audit.finishedAt, "assessment.result", audit.result?.explanation));
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], {type:"text/plain;charset=utf-8"}));
-    const link = document.createElement("a"); link.href = url; link.download = `wifiaudit-informe-${auditRef}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const iso = value => { const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString(); };
+    const records = [
+      { schema: "wifiaudit.auditlog/1", type: "meta", standard: "NIST SP 800-53 AU-3",
+        generatedAt: new Date().toISOString(), auditRef, radioRef, scope: audit.operation,
+        rulesVersion: audit.result?.rulesVersion || null,
+        source: audit.networkSnapshot?.source === "synthetic" ? "synthetic" : "local",
+        evidence: "metadatos de configuracion; sin captura inalambrica" },
+      { ts: iso(audit.startedAt), level: "info", event: "audit.started",
+        auditRef, radioRef, scope: clean(audit.operation), outcome: "started" },
+      { ts: iso(audit.finishedAt), level: "info", event: "assessment.evaluated",
+        auditRef, radioRef, rule: audit.result?.ruleId || null, result: audit.result?.level || null,
+        finding: clean(audit.result?.explanation), outcome: "completed" },
+      { ts: iso(audit.finishedAt), level: "info", event: "audit.finished",
+        auditRef, radioRef, status: clean(audit.status),
+        durationMs: Number.isFinite(audit.durationMs) ? audit.durationMs : null, outcome: clean(audit.status) },
+    ];
+    const text = records.map(record => JSON.stringify(record)).join("\n") + "\n";
+    const url = URL.createObjectURL(new Blob([text], {type:"application/x-ndjson;charset=utf-8"}));
+    const link = document.createElement("a"); link.href = url; link.download = `wifiaudit-auditlog-${auditRef}.log`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   async function printExecutiveReport(audit) {
     const auditRef = await digest(audit.id);
@@ -106,7 +123,7 @@
     const catalog = (state.alertIndicators && state.alertIndicators.indicators) || {};
     const indicatorLabels = { unknownRadioForAuthorizedSsid: "Radio desconocido anuncia el SSID autorizado", securityDowngrade: "Protección anunciada inferior a la línea base", securityMismatch: "Protocolo diferente al inventario", cipherMismatch: "Cifrado diferente al inventario", unexpectedChannel: "Canal fuera de la línea base", abruptSignalChange: "Cambio grande de señal" };
     const indicatorInfo = x => { const c = catalog[x] || {}; return { label: c.label || indicatorLabels[x] || x, explanation: c.explanation || "", recommendation: c.recommendation || "" }; };
-    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : `<div class="alert-list">${state.alerts.map(a => `<article class="card alert-record"><div class="assessment-head"><div><p class="eyebrow">${esc(date(a.observedAt))} · ${esc(a.assetId)}</p><h3>${a.level === "suspicious" ? "Varios indicios requieren revisión" : "Indicio por comprobar"}</h3></div><span class="risk-tag ${a.level === "suspicious" ? "risk-high" : "risk-review"}">${a.level === "suspicious" ? "Sospechosa" : "Revisar"} · ${esc(a.score)}/100</span></div><p>${esc(a.explanation)}</p><div class="finding-list"><h4>Base en el estándar del laboratorio</h4><ul>${a.indicators.map(x => { const info = indicatorInfo(x); return `<li><b>${esc(info.label)}</b>${info.explanation ? `<br><span class="mini">${esc(info.explanation)}</span>` : ""}${info.recommendation ? `<br><span class="mini"><b>Qué hacer:</b> ${esc(info.recommendation)}</span>` : ""}</li>`; }).join("")}</ul></div><details class="assessment-details"><summary>Referencia y limitaciones</summary><p>Referencia de radio: ${esc(a.radioRef)}</p>${detailList("Antes de concluir", a.limitations)}</details></article>`).join("")}</div>`;
+    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : `<div class="alert-list">${state.alerts.map(a => `<article class="card alert-record"><div class="assessment-head"><div><p class="eyebrow">${esc(date(a.observedAt))} · ${esc(a.assetId)}</p><h3>${a.level === "suspicious" ? "Varios indicios requieren revisión" : "Indicio por comprobar"}</h3></div><span class="risk-tag ${a.level === "suspicious" ? "risk-high" : "risk-review"}">${a.level === "suspicious" ? "Sospechosa" : "Revisar"} · ${esc(a.score)}/100</span></div><p>${esc(a.explanation)}</p><div class="finding-list"><h4>Base en el estándar del laboratorio</h4><ul class="alert-indicators">${a.indicators.map(x => { const info = indicatorInfo(x); return `<li class="alert-indicator"><b>${esc(info.label)}</b>${info.explanation ? `<p class="mini">${esc(info.explanation)}</p>` : ""}${info.recommendation ? `<p class="alert-action"><span>Qué hacer</span>${esc(info.recommendation)}</p>` : ""}</li>`; }).join("")}</ul></div><details class="assessment-details"><summary>Referencia y limitaciones</summary><p>Referencia de radio: ${esc(a.radioRef)}</p>${detailList("Antes de concluir", a.limitations)}</details></article>`).join("")}</div>`;
     return `<div class="section-heading"><div><h2>Alertas de puntos de acceso</h2><p class="lead">Indicios comparados con el inventario autorizado. Requieren verificación humana y no confirman una suplantación.</p></div></div><form id="live-alert-filter" class="card"><label for="alert-asset">Filtrar por assetId</label><input id="alert-asset" name="assetId" maxlength="80" value="${esc(state.alertFilter)}" placeholder="Identificador del radio"><button class="button">Consultar alertas</button></form>${content}<p class="source-note">La captura física sigue pendiente de validación. Una red mallada, extensor o cambio legítimo puede producir indicios similares.</p>`;
   }
   async function refreshAlerts() {
@@ -146,9 +163,11 @@
   }
   function diccionarios() {
     const list = state.dictionaries || [];
-    const rows = list.length ? list.map(d => `<tr><td>${esc(d.name)}</td><td>${d.entryCount}</td><td>${(d.byteSize / 1024).toFixed(1)} KiB</td><td><code>${esc((d.sha256 || "").slice(0, 12))}…</code></td><td>${esc(date(d.createdAt))}</td><td><button class="button secondary small" data-live="remove-dictionary" data-id="${esc(d.id)}">Retirar</button></td></tr>`).join("") : `<tr><td colspan="6" class="mini">Aún no hay diccionarios cargados.</td></tr>`;
+    const editing = state.editingDictionary || null;
+    const rows = list.length ? list.map(d => `<tr><td>${esc(d.name)}</td><td>${d.entryCount}</td><td>${(d.byteSize / 1024).toFixed(1)} KiB</td><td><code>${esc((d.sha256 || "").slice(0, 12))}…</code></td><td>${esc(date(d.createdAt))}</td><td class="permit-actions"><button class="button secondary small" data-live="edit-dictionary" data-id="${esc(d.id)}" data-name="${esc(d.name)}">Corregir</button> <button class="button secondary small" data-live="remove-dictionary" data-id="${esc(d.id)}">Retirar</button></td></tr>`).join("") : `<tr><td colspan="6" class="mini">Aún no hay diccionarios cargados.</td></tr>`;
+    const editNote = editing ? `<p class="mini">Pega la lista corregida completa; al guardar se retira el diccionario anterior y se registra uno nuevo. Por seguridad no se muestra el contenido previo.</p>` : "";
     return `<div class="section-heading"><div><h2>Diccionarios</h2><p class="lead">Listas de contraseñas candidatas para la prueba controlada de credenciales. El motor del laboratorio las usa fuera del navegador; aquí se cargan y administran.</p></div></div>`
-      + `<section class="card"><h3>Cargar diccionario</h3><form id="live-dictionary"><div class="field"><label for="dict-name">Nombre</label><input id="dict-name" required maxlength="80" placeholder="p. ej. corpus-laboratorio"></div><div class="field"><label for="dict-text">Entradas (una por línea)</label><textarea id="dict-text" required placeholder="contrasena-ejemplo-1&#10;contrasena-ejemplo-2"></textarea></div><div class="toolbar"><button class="button" type="submit">Cargar</button><span class="mini" id="dict-notice"></span></div></form></section>`
+      + `<section class="card"><h3>${editing ? `Corregir diccionario «${esc(editing.name)}»` : "Cargar diccionario"}</h3>${editNote}<form id="live-dictionary"><div class="field"><label for="dict-name">Nombre</label><input id="dict-name" required maxlength="80" placeholder="p. ej. corpus-laboratorio"${editing ? ` value="${esc(editing.name)}"` : ""}></div><div class="field"><label for="dict-text">Entradas (una por línea)</label><textarea id="dict-text" required placeholder="contrasena-ejemplo-1&#10;contrasena-ejemplo-2"></textarea></div><div class="toolbar"><button class="button" type="submit">${editing ? "Guardar corrección" : "Cargar"}</button>${editing ? `<button class="button secondary" type="button" data-live="cancel-edit-dictionary">Cancelar</button>` : ""}<span class="mini" id="dict-notice"></span></div></form></section>`
       + `<section class="card"><h3>Diccionarios registrados</h3><table class="permit-table"><thead><tr><th>Nombre</th><th>Entradas</th><th>Tamaño</th><th>SHA-256</th><th>Cargado</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   function prueba() {
@@ -275,7 +294,10 @@
     else if (button.dataset.live === "save-alert-indicators") return saveAlertIndicators();
     else if (button.dataset.live === "save-chief-token") return saveChiefToken(false);
     else if (button.dataset.live === "clear-chief-token") return saveChiefToken(true);
+    else if (button.dataset.live === "edit-dictionary") { state.editingDictionary = { id: button.dataset.id, name: button.dataset.name }; render(); document.getElementById("dict-text")?.focus(); return; }
+    else if (button.dataset.live === "cancel-edit-dictionary") { state.editingDictionary = null; return render(); }
     else if (button.dataset.live === "remove-dictionary") {
+      if (state.editingDictionary?.id === button.dataset.id) state.editingDictionary = null;
       try { await api.removeDictionary(button.dataset.id); state.dictionaries = (state.dictionaries || []).filter(d => d.id !== button.dataset.id); }
       catch (error) { state.error = error.message; }
       return render();
@@ -324,12 +346,18 @@
       const text = document.getElementById("dict-text").value;
       const notice = document.getElementById("dict-notice");
       if (!name || !text.trim()) return;
+      const editing = state.editingDictionary || null;
       try {
         const dictionary = await api.createDictionary(name, text);
         state.dictionaries = [dictionary, ...(state.dictionaries || [])];
+        if (editing) {
+          try { await api.removeDictionary(editing.id); } catch (ignored) { /* el nuevo ya quedó registrado */ }
+          state.dictionaries = state.dictionaries.filter(item => item.id !== editing.id);
+          state.editingDictionary = null;
+        }
         render();
         const confirmation = document.getElementById("dict-notice");
-        if (confirmation) confirmation.textContent = `Diccionario cargado: ${dictionary.entryCount} entradas.`;
+        if (confirmation) confirmation.textContent = editing ? `Diccionario corregido: ${dictionary.entryCount} entradas.` : `Diccionario cargado: ${dictionary.entryCount} entradas.`;
       } catch (error) {
         if (notice) notice.textContent = error.message || "No se pudo cargar el diccionario.";
       }
@@ -355,6 +383,7 @@
   function start() {
     document.getElementById("flow-select").closest(".flow-control").hidden = true;
     document.getElementById("reset-data").hidden = true;
+    document.querySelector('[data-module="resultados"]')?.remove?.();
     if (window.matchMedia?.("(max-width: 900px)").matches) {
       document.querySelector(".shell").classList.add("panel-hidden");
       document.getElementById("toggle-sidebar").setAttribute("aria-expanded", "false");
