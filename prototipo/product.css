@@ -47,3 +47,8 @@ main{max-width:1600px;padding-top:34px}
 .brand{display:flex;align-items:center;gap:8px}
 .brand-logo{width:26px;height:26px;display:inline-block}
 .brand small{margin-left:2px}
+
+/* Iconos del menú y barra lateral fija en escritorio */
+.nav-ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;display:block}
+.sidebar nav button{align-items:center}
+@media(min-width:901px){#toggle-sidebar{display:none}}

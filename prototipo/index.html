@@ -9,23 +9,34 @@
   <link rel="stylesheet" href="overrides.css">
   <link rel="stylesheet" href="ui.css">
   <link rel="stylesheet" href="audit-ledger.css?v=3">
-  <link rel="stylesheet" href="product.css?v=3">
+  <link rel="stylesheet" href="product.css?v=4">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+    <symbol id="ic-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.6"/><rect x="13" y="3" width="8" height="8" rx="1.6"/><rect x="3" y="13" width="8" height="8" rx="1.6"/><rect x="13" y="13" width="8" height="8" rx="1.6"/></symbol>
+    <symbol id="ic-inventario" viewBox="0 0 24 24"><circle cx="5" cy="6" r="1.1"/><line x1="9" y1="6" x2="20" y2="6"/><circle cx="5" cy="12" r="1.1"/><line x1="9" y1="12" x2="20" y2="12"/><circle cx="5" cy="18" r="1.1"/><line x1="9" y1="18" x2="20" y2="18"/></symbol>
+    <symbol id="ic-autorizacion" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 7.6-7 9-4-1.4-7-4.4-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="ic-evaluacion" viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0"/><line x1="12" y1="15" x2="16" y2="10.5"/><circle cx="12" cy="15" r="1"/></symbol>
+    <symbol id="ic-prueba" viewBox="0 0 24 24"><path d="M9 3h6"/><path d="M10 3v6l-4.4 7.9A2 2 0 0 0 7.4 20h9.2a2 2 0 0 0 1.8-3.1L14 9V3"/><line x1="8" y1="15" x2="16" y2="15"/></symbol>
+    <symbol id="ic-diccionarios" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 20a3 3 0 0 1-3-3"/><line x1="9" y1="8" x2="15" y2="8"/></symbol>
+    <symbol id="ic-resultados" viewBox="0 0 24 24"><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="11" width="3" height="7" rx="0.6"/><rect x="11" y="7" width="3" height="11" rx="0.6"/><rect x="16" y="14" width="3" height="4" rx="0.6"/></symbol>
+    <symbol id="ic-alertas" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><line x1="12" y1="10" x2="12" y2="14"/><circle cx="12" cy="17" r="0.7"/></symbol>
+    <symbol id="ic-historial" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  </defs></svg>
   <div class="shell">
     <aside id="module-panel" class="sidebar">
       <a class="brand" href="#dashboard" data-module="dashboard"><img class="brand-logo" src="img/logo.svg" alt=""> WiFiAudit <small>LAB</small></a>
       <p class="nav-label">PANEL</p>
       <nav aria-label="Módulos de WiFiAudit">
-        <button data-module="dashboard">▦ <span>Dashboard</span></button>
-        <button data-module="inventario">⌁ <span>Inventario</span></button>
-        <button data-module="autorizacion">✓ <span>Autorización</span></button>
-        <button data-module="evaluacion">◈ <span>Evaluación</span></button>
-        <button data-module="prueba">◌ <span>Prueba controlada</span></button>
-        <button data-module="diccionarios">▤ <span>Diccionarios</span></button>
-        <button data-module="resultados">◴ <span>Resultados</span></button>
-        <button data-module="alertas">⚑ <span>Alertas</span></button>
-        <button data-module="auditorias">▤ <span>Historial</span></button>
+        <button data-module="dashboard"><svg class="nav-ico" aria-hidden="true"><use href="#ic-dashboard"/></svg> <span>Dashboard</span></button>
+        <button data-module="inventario"><svg class="nav-ico" aria-hidden="true"><use href="#ic-inventario"/></svg> <span>Inventario</span></button>
+        <button data-module="autorizacion"><svg class="nav-ico" aria-hidden="true"><use href="#ic-autorizacion"/></svg> <span>Autorización</span></button>
+        <button data-module="evaluacion"><svg class="nav-ico" aria-hidden="true"><use href="#ic-evaluacion"/></svg> <span>Evaluación</span></button>
+        <button data-module="prueba"><svg class="nav-ico" aria-hidden="true"><use href="#ic-prueba"/></svg> <span>Prueba controlada</span></button>
+        <button data-module="diccionarios"><svg class="nav-ico" aria-hidden="true"><use href="#ic-diccionarios"/></svg> <span>Diccionarios</span></button>
+        <button data-module="resultados"><svg class="nav-ico" aria-hidden="true"><use href="#ic-resultados"/></svg> <span>Resultados</span></button>
+        <button data-module="alertas"><svg class="nav-ico" aria-hidden="true"><use href="#ic-alertas"/></svg> <span>Alertas</span></button>
+        <button data-module="auditorias"><svg class="nav-ico" aria-hidden="true"><use href="#ic-historial"/></svg> <span>Historial</span></button>
       </nav>
       <div class="side-note">Uso exclusivo en redes propias y autorizadas del laboratorio.</div>
     </aside>
