@@ -82,8 +82,10 @@
     return `<div class="section-heading"><div><h2>Historial de auditorías</h2><p class="lead">Resultados persistidos por el backend, ordenados por fecha.</p></div></div>${state.audits.length ? `<div class="table-wrap history-table"><table><thead><tr><th>Fecha</th><th>Radio</th><th>Estado</th><th>Nivel</th><th>Detalle</th></tr></thead><tbody>${state.audits.map(audit => `<tr><td>${esc(date(audit.startedAt))}</td><td><b>${esc(audit.assetId)}</b></td><td>${esc(auditStatus(audit.status))}</td><td>${risk(audit.result?.level)}</td><td><button class="button secondary" data-live="open-audit" data-id="${esc(audit.id)}">Ver resultado</button></td></tr>`).join("")}</tbody></table></div><div class="history-mobile">${state.audits.map(audit => `<article class="card history-mobile-row"><p class="eyebrow">${esc(date(audit.startedAt))}</p><h3>${esc(audit.assetId)}</h3><p>${esc(auditStatus(audit.status))}</p>${risk(audit.result?.level)}<button class="button secondary" data-live="open-audit" data-id="${esc(audit.id)}">Ver resultado</button></article>`).join("")}</div>${selectedAudit ? `<section class="history-selected"><div class="section-heading"><h3>Detalle de la auditoría elegida</h3><button class="quiet" data-live="close-audit">Cerrar detalle</button></div>${result(selectedAudit)}</section>` : ""}` : `<div class="blank"><h3>Sin auditorías</h3><p>La API devolvió una lista vacía.</p></div>`}`;
   }
   function alertas() {
+    const catalog = (state.alertIndicators && state.alertIndicators.indicators) || {};
     const indicatorLabels = { unknownRadioForAuthorizedSsid: "Radio desconocido anuncia el SSID autorizado", securityDowngrade: "Protección anunciada inferior a la línea base", securityMismatch: "Protocolo diferente al inventario", cipherMismatch: "Cifrado diferente al inventario", unexpectedChannel: "Canal fuera de la línea base", abruptSignalChange: "Cambio grande de señal" };
-    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : `<div class="alert-list">${state.alerts.map(a => `<article class="card alert-record"><div class="assessment-head"><div><p class="eyebrow">${esc(date(a.observedAt))} · ${esc(a.assetId)}</p><h3>${a.level === "suspicious" ? "Varios indicios requieren revisión" : "Indicio por comprobar"}</h3></div><span class="risk-tag ${a.level === "suspicious" ? "risk-high" : "risk-review"}">${a.level === "suspicious" ? "Sospechosa" : "Revisar"} · ${esc(a.score)}/100</span></div><p>${esc(a.explanation)}</p><div class="finding-list"><h4>Qué cambió</h4><ul>${a.indicators.map(x => `<li>${esc(indicatorLabels[x] || x)}</li>`).join("")}</ul></div><details class="assessment-details"><summary>Referencia y limitaciones</summary><p>Referencia de radio: ${esc(a.radioRef)}</p>${detailList("Antes de concluir", a.limitations)}</details></article>`).join("")}</div>`;
+    const indicatorInfo = x => { const c = catalog[x] || {}; return { label: c.label || indicatorLabels[x] || x, explanation: c.explanation || "", recommendation: c.recommendation || "" }; };
+    const content = state.alertLoading ? `<div class="blank" role="status">Consultando alertas de la API local…</div>` : state.alertError ? `<div class="error-box" role="alert"><h3>No se pudieron consultar las alertas</h3><p>${esc(state.alertError)}</p><button class="button" data-live="refresh-alerts">Reintentar</button></div>` : !state.alerts.length ? `<div class="blank"><h3>Sin alertas</h3><p>La API devolvió una lista vacía para este filtro.</p></div>` : `<div class="alert-list">${state.alerts.map(a => `<article class="card alert-record"><div class="assessment-head"><div><p class="eyebrow">${esc(date(a.observedAt))} · ${esc(a.assetId)}</p><h3>${a.level === "suspicious" ? "Varios indicios requieren revisión" : "Indicio por comprobar"}</h3></div><span class="risk-tag ${a.level === "suspicious" ? "risk-high" : "risk-review"}">${a.level === "suspicious" ? "Sospechosa" : "Revisar"} · ${esc(a.score)}/100</span></div><p>${esc(a.explanation)}</p><div class="finding-list"><h4>Base en el estándar del laboratorio</h4><ul>${a.indicators.map(x => { const info = indicatorInfo(x); return `<li><b>${esc(info.label)}</b>${info.explanation ? `<br><span class="mini">${esc(info.explanation)}</span>` : ""}${info.recommendation ? `<br><span class="mini"><b>Qué hacer:</b> ${esc(info.recommendation)}</span>` : ""}</li>`; }).join("")}</ul></div><details class="assessment-details"><summary>Referencia y limitaciones</summary><p>Referencia de radio: ${esc(a.radioRef)}</p>${detailList("Antes de concluir", a.limitations)}</details></article>`).join("")}</div>`;
     return `<div class="section-heading"><div><h2>Alertas de puntos de acceso</h2><p class="lead">Indicios comparados con el inventario autorizado. Requieren verificación humana y no confirman una suplantación.</p></div></div><form id="live-alert-filter" class="card"><label for="alert-asset">Filtrar por assetId</label><input id="alert-asset" name="assetId" maxlength="80" value="${esc(state.alertFilter)}" placeholder="Identificador del radio"><button class="button">Consultar alertas</button></form>${content}<p class="source-note">La captura física sigue pendiente de validación. Una red mallada, extensor o cambio legítimo puede producir indicios similares.</p>`;
   }
   async function refreshAlerts() {
@@ -143,19 +145,28 @@
       return `<details class="rule-item"><summary><b>${id}</b> · ${esc(levelLabel(rule.level))}</summary><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
     }).join("");
   }
+  const ALERT_ORDER = ["unknownRadioForAuthorizedSsid", "securityDowngrade", "securityMismatch", "cipherMismatch", "unexpectedChannel", "abruptSignalChange"];
+  function alertEditors(cat) {
+    return ALERT_ORDER.filter(id => cat.indicators[id]).map(id => {
+      const ind = cat.indicators[id];
+      return `<details class="rule-item"><summary><b>${esc(ind.label || id)}</b></summary><div class="field"><label>Nombre</label><input data-alert="${id}" data-field="label" maxlength="500" value="${esc(ind.label)}"></div><div class="field"><label>Qué significa según el estándar</label><textarea data-alert="${id}" data-field="explanation">${esc(ind.explanation)}</textarea></div><div class="field"><label>Qué hacer (recomendación)</label><textarea data-alert="${id}" data-field="recommendation">${esc(ind.recommendation)}</textarea></div></details>`;
+    }).join("");
+  }
   function config() {
     const r = state.rules;
+    const ac = state.alertIndicators;
+    const alertsCard = !ac ? "" : `<section class="card"><div class="section-heading"><div><h3>Base de las alertas</h3><p class="mini">Define, por indicador, qué significa según tu estándar de seguridad y qué hacer. La vista de Alertas muestra esta base.</p></div><span class="mini">${esc(ac.version || "")}</span></div>${alertEditors(ac)}<div class="toolbar"><button class="button" data-live="save-alert-indicators">Guardar base de alertas</button><span class="mini" id="alert-notice"></span></div></section>`;
     const ct = state.policy || {};
     const chiefCard = ct.chiefApprovalRequired
       ? `<section class="card"><h3>Credencial del auditor jefe</h3><p class="mini">En modo instalable, la credencial se gestiona fuera de la aplicación.</p></section>`
       : `<section class="card"><div class="section-heading"><div><h3>Credencial del auditor jefe</h3><p class="mini">Protege los alcances sensibles (captura y prueba de credenciales): cuando está configurada, otorgarlos exige esta credencial.</p></div><span class="mini">${ct.chiefTokenConfigured ? "Configurada" : "Sin configurar"}</span></div><div class="chief-form">${ct.chiefTokenConfigured ? `<div class="field"><label for="chief-current">Credencial actual</label><input id="chief-current" type="password" autocomplete="off"></div>` : ""}<div class="field"><label for="chief-new">${ct.chiefTokenConfigured ? "Nueva credencial" : "Credencial"} (mín. 12 caracteres)</label><input id="chief-new" type="password" autocomplete="off" minlength="12"></div><div class="toolbar"><button class="button" data-live="save-chief-token">${ct.chiefTokenConfigured ? "Actualizar" : "Configurar"}</button>${ct.chiefTokenConfigured ? `<button class="button secondary" data-live="clear-chief-token">Quitar</button>` : ""}<span class="mini" id="chief-notice"></span></div></div></section>`;
     const rulesCard = !r ? "" : `<section class="card"><div class="section-heading"><div><h3>Reglas de evaluación</h3><p class="mini">${r.editable ? "Define el estándar de seguridad del laboratorio: explicación, recomendaciones y limitaciones de cada regla. La evaluación usa estas reglas." : "Reglas tomadas de la política firmada del auditor jefe (solo lectura)."}</p></div><span class="mini">${esc(r.organization || "")} · ${esc(r.version || "")}</span></div>${ruleEditors(r)}${r.editable ? `<div class="toolbar"><button class="button" data-live="save-rules">Guardar reglas</button><span class="mini" id="notice"></span></div>` : ""}</section>`;
-    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>${chiefCard}${rulesCard}`;
+    return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de esta sesión local.</p></div></div><section class="card"><h3>Datos del backend</h3><p class="mini">La información se carga al abrir la aplicación. Vuelve a cargarla cuando lo necesites; no se actualiza sola.</p><div class="toolbar"><button class="button" data-live="refresh">Actualizar datos</button></div><p class="mini">Radios: ${state.inventory.length} · Auditorías: ${state.audits.length}${state.policy?.chiefApprovalRequired ? " · Aprobación del auditor jefe activa" : ""}</p></section>${chiefCard}${rulesCard}${alertsCard}`;
   }
   async function refresh() {
     state.loading = true; state.error = ""; render();
     try {
-      const [inventory, audits, policy, rules, authorizations, dictionaries, jobs] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null, api.listAuthorizations ? api.listAuthorizations().catch(() => []) : [], api.listDictionaries ? api.listDictionaries().catch(() => []) : [], api.listJobs ? api.listJobs().catch(() => []) : []]);
+      const [inventory, audits, policy, rules, authorizations, dictionaries, jobs, alertIndicators] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null, api.listAuthorizations ? api.listAuthorizations().catch(() => []) : [], api.listDictionaries ? api.listDictionaries().catch(() => []) : [], api.listJobs ? api.listJobs().catch(() => []) : [], api.getAlertIndicators ? api.getAlertIndicators().catch(() => null) : null]);
       state.inventory = inventory.items;
       state.audits = audits;
       state.policy = policy;
@@ -163,6 +174,7 @@
       state.authorizations = authorizations;
       state.dictionaries = dictionaries;
       state.jobs = jobs;
+      state.alertIndicators = alertIndicators;
       if (!state.inventory.some(item => item.assetId === state.selected)) state.selected = state.inventory[0]?.assetId || null;
     } catch (error) {
       state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null; state.policy = null;
@@ -189,6 +201,25 @@
     } catch (error) {
       const notice = document.getElementById("notice");
       if (notice) notice.textContent = error.message || "No se pudieron guardar las reglas.";
+    }
+  }
+
+  async function saveAlertIndicators() {
+    const ac = state.alertIndicators;
+    if (!ac) return;
+    const payload = { version: ac.version, indicators: {} };
+    for (const id of Object.keys(ac.indicators)) {
+      const read = field => document.querySelector(`[data-alert="${id}"][data-field="${field}"]`)?.value ?? "";
+      payload.indicators[id] = { label: read("label").trim(), explanation: read("explanation").trim(), recommendation: read("recommendation").trim() };
+    }
+    try {
+      state.alertIndicators = await api.saveAlertIndicators(payload);
+      render();
+      const notice = document.getElementById("alert-notice");
+      if (notice) notice.textContent = "Base de alertas guardada; las alertas ya la usan.";
+    } catch (error) {
+      const notice = document.getElementById("alert-notice");
+      if (notice) notice.textContent = error.message || "No se pudo guardar la base de alertas.";
     }
   }
 
@@ -220,6 +251,7 @@
     else if (button.dataset.live === "select") { state.selected = button.dataset.id; state.module = "autorizacion"; }
     else if (button.dataset.live === "refresh") return refresh();
     else if (button.dataset.live === "save-rules") return saveRules();
+    else if (button.dataset.live === "save-alert-indicators") return saveAlertIndicators();
     else if (button.dataset.live === "save-chief-token") return saveChiefToken(false);
     else if (button.dataset.live === "clear-chief-token") return saveChiefToken(true);
     else if (button.dataset.live === "remove-dictionary") {

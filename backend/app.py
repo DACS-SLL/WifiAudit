@@ -28,6 +28,7 @@ from backend.rules import evaluate
 from backend.org_policy import (
     OrganizationPolicy, load as load_org_policy, template as policy_template, validate as validate_policy,
 )
+from backend import alert_policy
 
 
 def utc_now():
@@ -97,6 +98,11 @@ def read_job(row):
 
 def read_local_rules(connection):
     row = connection.execute("SELECT value FROM app_config WHERE key = 'evaluationRules'").fetchone()
+    return json.loads(row["value"]) if row else None
+
+
+def read_alert_indicators(connection):
+    row = connection.execute("SELECT value FROM app_config WHERE key = 'alertIndicators'").fetchone()
     return json.loads(row["value"]) if row else None
 
 
@@ -254,6 +260,27 @@ def create_app(db_path=None, token=None, clock=utc_now, evaluator=evaluate):
                 (f"{salt}${_chief_digest(salt, new_token)}", clock().isoformat()),
             )
         return {"configured": True}
+
+    @app.get(prefix + "/policy/alert-indicators", dependencies=dependencies)
+    def get_alert_indicators():
+        with database.connect() as connection:
+            stored = read_alert_indicators(connection)
+        payload = stored or alert_policy.template()
+        return {"source": "local" if stored else "default", "editable": True, **payload}
+
+    @app.put(prefix + "/policy/alert-indicators", dependencies=dependencies)
+    def put_alert_indicators(body: dict):
+        try:
+            alert_policy.validate(body)
+        except ValueError as error:
+            fail(422, "invalid_alert_indicators", str(error))
+        with database.connect(write=True) as connection:
+            connection.execute(
+                "INSERT INTO app_config(key, value, updatedAt) VALUES('alertIndicators', ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updatedAt = excluded.updatedAt",
+                (json.dumps(body, ensure_ascii=False), clock().isoformat()),
+            )
+        return {"source": "local", "editable": True, **body}
 
     @app.post(prefix + "/dictionaries", response_model=DictionaryRecord,
               status_code=201, dependencies=dependencies,

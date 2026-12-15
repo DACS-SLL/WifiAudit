@@ -76,6 +76,14 @@
       const payload = await request(`/authorizations${query}`);
       return Array.isArray(payload?.items) ? payload.items : [];
     },
+    async getAlertIndicators() {
+      if (!local) return null;
+      return request("/policy/alert-indicators");
+    },
+    async saveAlertIndicators(payload) {
+      if (!local) throw apiError("demo_only", "El catálogo de alertas requiere la API local.");
+      return request("/policy/alert-indicators", { method: "PUT", body: JSON.stringify(payload) });
+    },
     async listDictionaries() {
       if (!local) return [];
       const payload = await request("/dictionaries");
