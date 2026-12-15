@@ -87,3 +87,6 @@ main{max-width:1600px;padding-top:34px}
 .alert-action{margin:6px 0 0;background:#e5f4ee;border-left:3px solid #176e5b;border-radius:6px;padding:8px 11px;font-size:13px;color:#16463b}
 .alert-action>span{display:block;font-weight:700;color:#125548;font-size:10px;letter-spacing:.6px;text-transform:uppercase;margin-bottom:2px}
 .permit-actions{white-space:nowrap}
+
+/* RF04: qué detecta cada regla */
+.rule-meaning{margin:2px 0 8px;color:#45584f;background:#f1f7f4;border-radius:6px;padding:7px 10px}

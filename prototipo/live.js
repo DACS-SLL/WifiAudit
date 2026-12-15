@@ -178,11 +178,21 @@
       + `<section class="card"><h3>Registro de pruebas</h3><table class="permit-table"><thead><tr><th>Radio</th><th>Resultado</th><th>Estado</th><th>Entradas/Intentos</th><th>Tiempo</th><th>Captura</th><th>Fecha</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   const RULE_ORDER = ["N01", "R01", "R02", "U01", "U02", "U03", "R03", "R04"];
+  const RULE_MEANINGS = {
+    N01: "Cuándo aplica: la observación es una conexión cableada (no WiFi), así que esta política de metadatos WiFi no corresponde.",
+    R01: "Cuándo aplica: la red se declara abierta, sin protección de acceso WiFi. Riesgo alto por diseño.",
+    R02: "Cuándo aplica: se observa un protocolo heredado (WEP, WPA) o cifrado TKIP. Riesgo alto por diseño.",
+    U01: "Cuándo aplica: se informa SAE en el cifrado. SAE describe la autenticación, no el cifrado, así que falta el dato real.",
+    U02: "Cuándo aplica: el protocolo está ausente o no lo cubre esta versión de reglas; no hay base para clasificar.",
+    U03: "Cuándo aplica: el cifrado está ausente, es ambiguo o no está cubierto (p. ej. solo dice AES); falta el dato exacto.",
+    R03: "Cuándo aplica: modo de transición WPA2/WPA3; falta verificar qué negocia de verdad cada cliente.",
+    R04: "Cuándo aplica: se declara WPA2/WPA3 con cifrado moderno (CCMP/GCMP); los metadatos no bastan para aprobar sin más evidencia.",
+  };
   function ruleEditors(r) {
     return RULE_ORDER.filter(id => r.rules[id]).map(id => {
       const rule = r.rules[id];
       const ro = r.editable ? "" : " readonly";
-      return `<details class="rule-item"><summary><b>${id}</b> · ${esc(levelLabel(rule.level))}</summary><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
+      return `<details class="rule-item"><summary><b>${id}</b> · ${esc(levelLabel(rule.level))}</summary><p class="mini rule-meaning">${esc(RULE_MEANINGS[id] || "")}</p><div class="field"><label>Explicación</label><textarea data-rule="${id}" data-field="explanation"${ro}>${esc(rule.explanation)}</textarea></div><div class="field"><label>Recomendaciones (una por línea)</label><textarea data-rule="${id}" data-field="recommendations"${ro}>${esc(rule.recommendations.join("\n"))}</textarea></div><div class="field"><label>Limitaciones (una por línea)</label><textarea data-rule="${id}" data-field="limitations"${ro}>${esc(rule.limitations.join("\n"))}</textarea></div></details>`;
     }).join("");
   }
   const ALERT_ORDER = ["unknownRadioForAuthorizedSsid", "securityDowngrade", "securityMismatch", "cipherMismatch", "unexpectedChannel", "abruptSignalChange"];
