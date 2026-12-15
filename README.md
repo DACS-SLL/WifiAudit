@@ -7,7 +7,7 @@ Avance de una aplicación local para registrar, evaluar y consultar redes WiFi d
 | Componente | Estado comprobable |
 | --- | --- |
 | API y SQLite | Inventario, observaciones, permisos por `assetId`, evaluación de metadatos, historial, alertas y metadatos de diccionarios. |
-| Interfaz local | Inventario, autorización de evaluación, resultados, historial, informes por auditoría y alertas; puede usarse con API local o datos simulados identificados. |
+| Interfaz local | Inventario, autorización de evaluación con motivo y registro de permisos, evaluación, resultados, historial, diccionarios, prueba controlada y alertas. Configuración reúne el editor de reglas de TI, la credencial del auditor jefe, la base de las alertas y un único botón de actualización. Informes por auditoría (registro TXT y ejecutivo) e informe ejecutivo consolidado del laboratorio. Marca verde unificada; puede usarse con API local o datos simulados identificados. |
 | Motor EP1–EP3 | Descubrimiento en Windows con `netsh`, filtro de radios autorizados, consulta previa de permiso y envío de observaciones al backend. Hay evidencia de laboratorio saneada. |
 | EP4 | Ejecutor local y validaciones automatizadas integrados; **captura física real `completed`** el 11/12/2026 en Linux con MediaTek MT7921 (ver [captura.md](docs/pruebas/captura.md)). |
 | EP5/RF09 | Indicadores de AP sospechoso y alertas explicables; su validación de campo sigue pendiente. |
