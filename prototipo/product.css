@@ -72,3 +72,9 @@ main{max-width:1600px;padding-top:34px}
 /* Diccionarios y prueba controlada */
 .button.small{padding:5px 10px;font-size:12px}
 #dict-text{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* Informe ejecutivo consolidado del laboratorio */
+.executive-report .permit-table{font-size:13px}
+.executive-report .permit-table th{background:#eef6f2}
+.exec-attention{border-left:3px solid #176e5b;padding:2px 0 2px 12px;margin:12px 0}
+.exec-attention>b{display:block;margin-bottom:4px}
