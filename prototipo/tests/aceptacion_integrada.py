@@ -21,7 +21,7 @@ with tempfile.TemporaryDirectory() as tmp:
    now=datetime.now(timezone.utc).isoformat()
    for i in (1,2):
     response=requests.post(api+'/networks',headers=headers,json={'assetId':f'lab-radio-0{i}','ssid':f'Laboratorio sintetico {i}','source':'synthetic','observedAt':now,'securityProtocol':'WPA2','cipher':'CCMP','channel':6,'signalPercent':74});response.raise_for_status()
-   page.get_by_role('button',name='Actualizar',exact=True).click();page.get_by_text('Laboratorio sintetico 1').wait_for();page.get_by_text('74 %').first.wait_for()
+   page.locator('[data-module="configuracion"]').click();page.get_by_role('button',name='Actualizar datos').click();page.locator('[data-module="inventario"]').click();page.get_by_text('Laboratorio sintetico 1').wait_for();page.get_by_text('74 %').first.wait_for()
    for i in (1,2):
     page.locator(f'[data-live="select"][data-id="lab-radio-0{i}"]').click();page.locator('#live-actor').fill('Operador sintetico');page.locator('#live-consent').check();page.get_by_role('button',name='Registrar permiso').click();page.get_by_role('button',name='Evaluar con permiso registrado').click();page.get_by_text('Evaluación registrada por el backend.').wait_for();page.locator('[data-module="inventario"]').click()
    audits=requests.get(api+'/audits',headers=headers).json()['items'];assert len(audits)==2
