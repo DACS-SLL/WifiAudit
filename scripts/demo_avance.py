@@ -68,6 +68,26 @@ def seed(app, token: str) -> None:
             })
             alert.raise_for_status()
 
+        dictionary = client.post(
+            "/api/v1/dictionaries?name=corpus-demostracion",
+            content="clave-demo-uno\nclave-demo-dos\nclave-demo-tres\n".encode("utf-8"),
+            headers={"Content-Type": "text/plain; charset=utf-8"},
+        )
+        dictionary.raise_for_status()
+        test_permit = client.post("/api/v1/authorizations", json={
+            "assetId": "lab-avance-01", "actorName": "Operador de demostración",
+            "confirmed": True, "scope": "controlledCredentialTest", "validForMinutes": 60,
+            "reason": "Prueba controlada de credenciales de demostración.",
+        })
+        test_permit.raise_for_status()
+        client.post("/api/v1/jobs", json={
+            "assetId": "lab-avance-01", "authorizationId": test_permit.json()["id"],
+            "dictionaryId": dictionary.json()["id"], "captureReferenceId": "captura-demo-0001",
+            "operation": "controlledCredentialTest",
+            "result": {"status": "completed", "recovered": False, "attempts": 3,
+                       "entriesTested": 3, "elapsedMs": 1875.0, "secretRef": None, "errorCode": None},
+        }).raise_for_status()
+
 
 def check_demo() -> None:
     base = f"http://{HOST}:{PORT}"

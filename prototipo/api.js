@@ -13,7 +13,7 @@
     try {
       response = await fetch(`/api/v1${path}`, {
         ...options,
-        headers: { "Accept": "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}) },
+        headers: { "Accept": "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
         cache: "no-store"
       });
     } catch {
@@ -74,6 +74,27 @@
       if (!local) return [];
       const query = assetId ? `?assetId=${encodeURIComponent(assetId)}` : "";
       const payload = await request(`/authorizations${query}`);
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async listDictionaries() {
+      if (!local) return [];
+      const payload = await request("/dictionaries");
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async createDictionary(name, text) {
+      if (!local) throw apiError("demo_only", "Los diccionarios requieren la API local.");
+      return request(`/dictionaries?name=${encodeURIComponent(name)}`, {
+        method: "POST", body: text, headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    },
+    async removeDictionary(id) {
+      if (!local) throw apiError("demo_only", "Los diccionarios requieren la API local.");
+      return request(`/dictionaries/${encodeURIComponent(id)}`, { method: "DELETE" });
+    },
+    async listJobs(assetId = "") {
+      if (!local) return [];
+      const query = assetId ? `?assetId=${encodeURIComponent(assetId)}` : "";
+      const payload = await request(`/jobs${query}`);
       return Array.isArray(payload?.items) ? payload.items : [];
     },
     async chiefTokenStatus() {

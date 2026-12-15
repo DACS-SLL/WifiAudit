@@ -1,7 +1,7 @@
 (() => {
   const api = window.WifiAuditApi;
   const state = { module: "inventario", inventory: [], audits: [], permissions: new Map(), selected: null, error: "", loading: true, alerts: [], alertLoading: false, alertError: "", alertFilter: "", alertRequest: 0, alertsLoaded: false, policy: null, openAudit: null };
-  const names = { dashboard: "Dashboard", inventario: "Inventario", autorizacion: "Autorización", evaluacion: "Evaluación de seguridad", resultados: "Resultados", alertas: "Alertas", auditorias: "Historial de auditorías", configuracion: "Configuración" };
+  const names = { dashboard: "Dashboard", inventario: "Inventario", autorizacion: "Autorización", evaluacion: "Evaluación de seguridad", resultados: "Resultados", alertas: "Alertas", auditorias: "Historial de auditorías", diccionarios: "Diccionarios", prueba: "Prueba controlada", configuracion: "Configuración" };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const current = () => state.inventory.find(item => item.assetId === state.selected);
   const date = value => value ? new Date(value).toLocaleString("es-PE") : "No disponible";
@@ -105,7 +105,7 @@
       if (active) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
     });
-    const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial, configuracion: config };
+    const pages = { dashboard, inventario, autorizacion, evaluacion, resultados: historial, alertas, auditorias: historial, diccionarios, prueba, configuracion: config };
     view.innerHTML = state.module === "alertas" ? alertas() : state.loading ? `<h2>Consultando backend local…</h2>` : state.error ? `<div class="error-box"><h2>No se pudo consultar la API</h2><p>${esc(state.error)}</p><button class="button" data-live="refresh">Reintentar</button></div>` : pages[state.module] ? pages[state.module]() : `<div class="blank"><h2>Módulo pendiente de integración</h2><p>El backend local aún no ofrece esta operación. Usa el prototipo abierto como archivo para ver su demostración separada.</p></div>`;
   }
   function scopeLabel(scope) {
@@ -117,6 +117,23 @@
     if (!list.length) return `<section class="card"><h3>Registro de permisos</h3><p class="mini">Aún no hay permisos registrados para este radio.</p></section>`;
     const rows = list.map(a => `<tr><td>${esc(scopeLabel(a.scope))}</td><td>${esc(a.actorName)}</td><td>${esc(a.reason || "—")}</td><td>${esc(date(a.grantedAt))}</td><td>${a.revokedAt ? "Revocado" : "Vigente hasta " + esc(date(a.expiresAt))}</td></tr>`).join("");
     return `<section class="card"><h3>Registro de permisos</h3><p class="mini">Cada permiso queda registrado con su motivo, operador y vigencia.</p><table class="permit-table"><thead><tr><th>Alcance</th><th>Operador</th><th>Motivo</th><th>Otorgado</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }
+  function statusLabel(status) {
+    return ({ completed: "Completada", failed: "Fallida", timedOut: "Tiempo agotado", cancelled: "Cancelada" })[status] || status;
+  }
+  function diccionarios() {
+    const list = state.dictionaries || [];
+    const rows = list.length ? list.map(d => `<tr><td>${esc(d.name)}</td><td>${d.entryCount}</td><td>${(d.byteSize / 1024).toFixed(1)} KiB</td><td><code>${esc((d.sha256 || "").slice(0, 12))}…</code></td><td>${esc(date(d.createdAt))}</td><td><button class="button secondary small" data-live="remove-dictionary" data-id="${esc(d.id)}">Retirar</button></td></tr>`).join("") : `<tr><td colspan="6" class="mini">Aún no hay diccionarios cargados.</td></tr>`;
+    return `<div class="section-heading"><div><h2>Diccionarios</h2><p class="lead">Listas de contraseñas candidatas para la prueba controlada de credenciales. El motor del laboratorio las usa fuera del navegador; aquí se cargan y administran.</p></div></div>`
+      + `<section class="card"><h3>Cargar diccionario</h3><form id="live-dictionary"><div class="field"><label for="dict-name">Nombre</label><input id="dict-name" required maxlength="80" placeholder="p. ej. corpus-laboratorio"></div><div class="field"><label for="dict-text">Entradas (una por línea)</label><textarea id="dict-text" required placeholder="contrasena-ejemplo-1&#10;contrasena-ejemplo-2"></textarea></div><div class="toolbar"><button class="button" type="submit">Cargar</button><span class="mini" id="dict-notice"></span></div></form></section>`
+      + `<section class="card"><h3>Diccionarios registrados</h3><table class="permit-table"><thead><tr><th>Nombre</th><th>Entradas</th><th>Tamaño</th><th>SHA-256</th><th>Cargado</th><th></th></tr></thead><tbody>${rows}</tbody></table></section>`;
+  }
+  function prueba() {
+    const jobs = state.jobs || [];
+    const rows = jobs.length ? jobs.map(j => `<tr><td>${esc(j.assetId)}</td><td>${j.recovered ? "Recuperada" : "No recuperada"}</td><td>${esc(statusLabel(j.status))}</td><td>${j.entriesTested}/${j.attempts}</td><td>${Math.round(j.elapsedMs)} ms</td><td><code>${esc((j.captureReferenceId || "").slice(0, 16))}</code></td><td>${esc(date(j.createdAt))}</td></tr>`).join("") : `<tr><td colspan="7" class="mini">Aún no hay pruebas registradas.</td></tr>`;
+    return `<div class="section-heading"><div><h2>Prueba controlada</h2><p class="lead">Recuperación de contraseña WPA2-PSK sobre una captura propia y autorizada. La ejecuta el motor del laboratorio fuera del navegador; sus resultados quedan registrados aquí.</p></div></div>`
+      + `<div class="notice">La prueba se corre con la herramienta del laboratorio (<code>lab_credential_test</code>) usando un permiso de alcance <code>controlledCredentialTest</code> y un diccionario registrado. El navegador no ejecuta la recuperación ni introduce contraseñas.</div>`
+      + `<section class="card"><h3>Registro de pruebas</h3><table class="permit-table"><thead><tr><th>Radio</th><th>Resultado</th><th>Estado</th><th>Entradas/Intentos</th><th>Tiempo</th><th>Captura</th><th>Fecha</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   const RULE_ORDER = ["N01", "R01", "R02", "U01", "U02", "U03", "R03", "R04"];
   function ruleEditors(r) {
@@ -138,12 +155,14 @@
   async function refresh() {
     state.loading = true; state.error = ""; render();
     try {
-      const [inventory, audits, policy, rules, authorizations] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null, api.listAuthorizations ? api.listAuthorizations().catch(() => []) : []]);
+      const [inventory, audits, policy, rules, authorizations, dictionaries, jobs] = await Promise.all([api.listInventory(), api.listAudits(), api.policyStatus ? api.policyStatus() : { chiefApprovalRequired: false }, api.getPolicyRules ? api.getPolicyRules().catch(() => null) : null, api.listAuthorizations ? api.listAuthorizations().catch(() => []) : [], api.listDictionaries ? api.listDictionaries().catch(() => []) : [], api.listJobs ? api.listJobs().catch(() => []) : []]);
       state.inventory = inventory.items;
       state.audits = audits;
       state.policy = policy;
       state.rules = rules;
       state.authorizations = authorizations;
+      state.dictionaries = dictionaries;
+      state.jobs = jobs;
       if (!state.inventory.some(item => item.assetId === state.selected)) state.selected = state.inventory[0]?.assetId || null;
     } catch (error) {
       state.inventory = []; state.audits = []; state.permissions.clear(); state.selected = null; state.policy = null;
@@ -203,6 +222,11 @@
     else if (button.dataset.live === "save-rules") return saveRules();
     else if (button.dataset.live === "save-chief-token") return saveChiefToken(false);
     else if (button.dataset.live === "clear-chief-token") return saveChiefToken(true);
+    else if (button.dataset.live === "remove-dictionary") {
+      try { await api.removeDictionary(button.dataset.id); state.dictionaries = (state.dictionaries || []).filter(d => d.id !== button.dataset.id); }
+      catch (error) { state.error = error.message; }
+      return render();
+    }
     else if (button.dataset.live === "refresh-alerts") return refreshAlerts();
     else if (button.dataset.live === "open-audit") state.openAudit = button.dataset.id;
     else if (button.dataset.live === "close-audit") state.openAudit = null;
@@ -239,6 +263,23 @@
         document.getElementById("notice").textContent = "Permiso del jefe confirmado por el backend.";
       } catch (error) { document.getElementById("notice").textContent = error.message; }
       return render();
+    }
+    if (event.target.id === "live-dictionary") {
+      event.preventDefault();
+      const name = document.getElementById("dict-name").value.trim();
+      const text = document.getElementById("dict-text").value;
+      const notice = document.getElementById("dict-notice");
+      if (!name || !text.trim()) return;
+      try {
+        const dictionary = await api.createDictionary(name, text);
+        state.dictionaries = [dictionary, ...(state.dictionaries || [])];
+        render();
+        const confirmation = document.getElementById("dict-notice");
+        if (confirmation) confirmation.textContent = `Diccionario cargado: ${dictionary.entryCount} entradas.`;
+      } catch (error) {
+        if (notice) notice.textContent = error.message || "No se pudo cargar el diccionario.";
+      }
+      return;
     }
     if (event.target.id !== "live-authorization") return;
     event.preventDefault();

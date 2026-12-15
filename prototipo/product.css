@@ -68,3 +68,7 @@ main{max-width:1600px;padding-top:34px}
 .permit-table th,.permit-table td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .permit-table th{color:#4a5b55;font-weight:600;background:#f1f7f4}
 .chief-form{display:grid;gap:10px;max-width:440px}
+
+/* Diccionarios y prueba controlada */
+.button.small{padding:5px 10px;font-size:12px}
+#dict-text{min-height:120px;font-family:ui-monospace,Menlo,Consolas,monospace}
