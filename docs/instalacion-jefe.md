@@ -19,8 +19,6 @@ En ese modo, `POST /api/v1/authorizations` exige una credencial adicional del je
 
 `passiveDiscovery` puede aprobarse antes de que exista una observación. Las operaciones restantes requieren un `assetId` ya registrado. Conceder un permiso no inicia una captura ni una prueba de diccionario.
 
-## Límite de seguridad y futuro en línea
+## Límite de seguridad
 
 Este mecanismo separa la credencial del jefe del navegador y detecta cambios no firmados en las reglas. **No constituye una identidad fuerte si el auditor administra la misma cuenta o puede leer las variables del proceso que aloja el backend.** En una instalación real, el servicio y sus secretos deben pertenecer a una cuenta del sistema separada, con permisos de archivo adecuados; la credencial del jefe se usa solo durante la aprobación. No se debe exponer esta API de loopback a Internet.
-
-Para consultar y aprobar desde otra ubicación se necesita una fase posterior: servidor con TLS, cuentas individuales del jefe y los auditores, roles, registro de aprobación/revocación, sincronización del agente local y resolución de conflictos o trabajo sin conexión. La PC del auditor seguiría ejecutando el motor WiFi junto al adaptador; el servidor recibiría únicamente resultados saneados. No se ha implementado esa sincronización en esta rama.

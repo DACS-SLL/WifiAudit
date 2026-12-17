@@ -1,9 +1,7 @@
 # Flujo de usuario — WiFiAudit
 
-**Tarea:** AM1 · Diseñar flujo y aceptación  
 **Responsable:** Álvaro Machaca  
-**Revisor:** Daniel Casas
-**Estado:** Diseño inicial para revisión  
+**Revisor:** Daniel Casas  
 **Alcance:** Prototipo de interfaz con datos simulados. Desde el 19/11/2026,
 AM2–AM3 también tienen un modo local para inventario, permiso de evaluación y
 auditorías según el [contrato 0.2](../contrato-api.md).
@@ -90,18 +88,3 @@ El medidor de Resultados representa **señal observada** a partir de datos de de
 - **Informe descargable** cumple RF13: se descarga desde Resultados o desde una fila del Historial y corresponde al ID seleccionado.
 
 Un registro de modificaciones de inventario, diccionarios o alertas sería una futura **Actividad del sistema**. No reemplaza el Historial de auditorías solicitado por RF12.
-
-## 9. Decisiones pendientes con el equipo
-
-1. El contrato 0.2 quedó confirmado con DC1–DC3; el adaptador local usa sus rutas,
-   campos y errores. Las operaciones sin ruta siguen pendientes.
-2. Enyelbert debe confirmar los nombres, unidades y limitaciones de los datos que produce el motor.
-3. El frontend está en `prototipo/` dentro de WifiAudit. El backend permanece local;
-   la página pública solo presenta la demostración sintética.
-
-## 10. Criterios para aprobar AM1
-
-- Un integrante puede entender el recorrido sin una explicación oral adicional.
-- Cada requisito que afecta a la interfaz tiene una pantalla, mensaje o estado previsto.
-- La matriz de aceptación tiene preparados los quince requisitos funcionales.
-- Se adjunta evidencia del prototipo y los diagramas en el Pull Request.

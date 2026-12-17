@@ -1,7 +1,5 @@
 # Manual de usuario — WiFiAudit
 
-**Edición AM7:** 09/12/2026 · Prueba independiente del manual pendiente.
-
 **Responsable:** Álvaro Machaca
 **Alcance:** interfaz local conectada a la API 0.3.1 para inventario, autorización de evaluación, historial de auditorías y alertas EP5.
 
@@ -111,8 +109,3 @@ En `http://127.0.0.1:8765`, abre **Alertas** para consultar `GET /api/v1/alerts`
 
 RF09 cuenta con validación de campo saneada (12/12/2026); en la interfaz, cada indicio se ancla al estándar que define el personal de TI, con su significado y la acción recomendada. RF05 (captura física) y RF06/RF08 (recuperación de credenciales y su resultado) también cuentan con evidencia de campo saneada (11–12/12/2026).
 
-## 11. Evidencia de revisión de AM7
-
-El 09/12/2026 se ensayó el recorrido con Chromium a 1440 × 950 y 390 × 844, una base temporal y registros sintéticos. Se comprobó inventario, permiso por radio, evaluación, persistencia del historial al recargar y después de reiniciar el backend con la misma base, rechazo 403 tras revocar un permiso, dos archivos TXT, correspondencia del informe imprimible, foco del diálogo y filtro de alertas. La prueba usó el backend de la aplicación mediante un cliente de prueba. Los casos de inventario vacío y error de alertas también se comprobaron en el entorno automatizado. La vista de prueba controlada indica que la integración está pendiente.
-
-Queda pendiente que una segunda persona siga esta guía sin ayuda y registre los pasos que necesitó aclarar.
