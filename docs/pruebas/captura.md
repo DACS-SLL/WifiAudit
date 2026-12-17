@@ -9,6 +9,10 @@ No se incluyen capturas, claves, SSID, BSSID, rutas privadas ni identificadores 
 permiso. El escenario declarado por el operador está limitado a radio y cliente propios
 o expresamente autorizados para `controlledCapture`.
 
+> **Procedimiento operativo del equipo de TI:** para montar el sistema por primera vez con datos
+> reales (primera captura en Linux y su registro saneado en la app), sigue
+> [`guia-captura-ti.md`](guia-captura-ti.md). Este documento es la evidencia/estado del módulo.
+
 ## Compatibilidad del equipo
 
 | Elemento | Comprobación | Resultado |
