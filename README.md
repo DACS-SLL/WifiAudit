@@ -70,7 +70,7 @@ El modo instalable opcional exige una política de reglas firmada y una credenci
 - [Guía de demostración en Linux](docs/pruebas/guia-demo-linux.md): montar el recorrido completo desde esta rama, sin esperar la fusión.
 - [Contrato API vigente](docs/contrato-api.md), [OpenAPI](docs/openapi.json) y [modelo de datos](docs/modelo-datos.md).
 - [Reglas de evaluación](docs/reglas-seguridad.md), [evidencia EP1–EP3](docs/pruebas/ep1-ep3-en-vivo.md), [estado EP4](docs/pruebas/captura.md), [guía de campo EP5](docs/pruebas/ep5-laboratorio.md) y [guía de campo RF06](docs/pruebas/rf06-laboratorio.md).
-- [Registro de asistencia de IA](docs/registro-ia.md) y [convenciones de contribución](CONTRIBUTING.md).
+- [Convenciones de contribución](CONTRIBUTING.md).
 
 Las versiones antiguas del contrato permanecen en el historial Git; el contrato vigente es `docs/contrato-api.md`.
 
