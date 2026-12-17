@@ -27,7 +27,11 @@ WiFiAudit es una aplicación \textbf{local} de laboratorio que permite:
         metadatos de configuración.
   \item Consultar el historial de auditorías persistido y exportar informes saneados.
   \item Revisar indicios de AP sospechoso (alertas) para verificación humana.
+  \item Definir el estándar de evaluación del laboratorio, administrar diccionarios de ensayo y
+        consultar el registro de pruebas controladas del motor.
 \end{itemize}
+Las observaciones del inventario provienen del motor del laboratorio, que descubre los radios
+autorizados con \texttt{netsh} en Windows o \texttt{nmcli} en Linux y las envía al backend local.
 WiFiAudit solo debe usarse con radios y laboratorios propios o expresamente autorizados. La
 interfaz no captura contraseñas, no prueba claves y no sustituye las validaciones del backend
 ni los permisos de laboratorio. Una clasificación \textbf{Completada} indica que terminó una
@@ -107,12 +111,16 @@ La evaluación de un radio requiere un permiso vigente. Para registrarlo:
   \item En Inventario, pulsa \textbf{Seleccionar radio}.
   \item En \textbf{Autorización}, escribe el nombre del operador que declara el permiso.
   \item Indica una vigencia entre 1 y 1440 minutos.
+  \item Escribe el \textbf{motivo del permiso}; queda en el registro.
   \item Marca la confirmación de propiedad y permiso.
   \item Pulsa \textbf{Registrar permiso}.
 \end{enumerate}
 El permiso se vincula al \texttt{assetId}, al alcance \texttt{configurationAssessment} y a su
 fecha de vencimiento. El backend vuelve a comprobar su validez al evaluar. Un permiso no
-habilita otros radios.
+habilita otros radios. Cada permiso queda en el \textbf{Registro de permisos} de la pantalla,
+con alcance, operador, motivo y vigencia. Para los alcances sensibles (captura y prueba de
+credenciales), el laboratorio puede exigir la credencial del auditor jefe configurada en
+\textbf{Configuración}; sin esa credencial, el backend rechaza el permiso con un aviso.
 
 En el modo instalable, el auditor jefe registra el permiso con una herramienta local privada;
 la pantalla pide únicamente el ID del permiso y consulta su vigencia, y nunca solicita la
@@ -125,17 +133,19 @@ credencial del jefe. Sin política firmada, el backend de ese modo no arranca.
 \section{Evaluación de seguridad}
 En \textbf{Evaluación} selecciona el radio y pulsa \textbf{Evaluar con permiso registrado}. La
 clasificación, explicación, regla, versión de reglas, recomendaciones y limitaciones provienen
-del backend. El estado \textbf{Completada} (\texttt{completed} en el registro TXT) indica que la
-evaluación terminó; no significa que la red sea segura.
+del backend. El estado \textbf{Completada} (\texttt{completed} en el log de auditoría) indica que
+la evaluación terminó; no significa que la red sea segura.
 
 La pantalla presenta primero el nivel, el motivo y la acción recomendada. \textbf{Ver evidencia
-y límites} muestra la regla, la versión y las limitaciones técnicas. En el modo instalable, el
-auditor jefe registra las reglas con sus recomendaciones y limitaciones antes del arranque, y
-sus cambios quedan versionados en las nuevas auditorías.
+y límites} muestra la regla, la versión y las limitaciones técnicas. En modo local, el personal
+de TI edita las ocho reglas del estándar ---nombre descriptivo, explicación, recomendaciones y
+limitaciones--- desde \textbf{Configuración}; en el modo instalable las registra el auditor jefe
+con su credencial. Los cambios quedan versionados en las nuevas auditorías.
 \begin{nota}
-Esta versión de la interfaz solo evalúa metadatos de configuración. No ofrece captura
-inalámbrica, pruebas activas ni cancelación; los permisos de alcance controlado no ejecutan
-esas operaciones desde la interfaz.
+La evaluación usa solo metadatos de configuración. La captura inalámbrica y la recuperación de
+credenciales las ejecuta el motor del laboratorio fuera del navegador; la interfaz muestra sus
+resultados en \textbf{Prueba controlada} y administra los \textbf{Diccionarios}, pero no ejecuta
+esas operaciones.
 \end{nota}
 
 \begin{figure}[H]\centering
@@ -152,15 +162,19 @@ vuelve a abrir el historial: una auditoría completada se mantiene porque se gua
 local del backend, no en el navegador.
 
 Para descargar un registro, abre \textbf{Ver resultado} de la auditoría elegida y pulsa
-\textbf{Descargar registro TXT}. El archivo incluye una referencia SHA-256 del ID de auditoría
-y un alias SHA-256 del radio, además del alcance, inicio, fin, duración, estado, regla, versión,
-hallazgos, recomendaciones y limitaciones; al final contiene eventos con fecha ISO 8601 UTC. El
-nombre del archivo incorpora la referencia de auditoría para distinguir descargas.
+\textbf{Descargar log (JSON Lines)}. El archivo es un registro estructurado ---un evento JSON por
+línea, alineado con \textbf{NIST SP 800-53 AU-3}--- con una referencia SHA-256 del ID de
+auditoría, un alias SHA-256 del radio, el alcance, marcas de tiempo ISO 8601 UTC, la regla, el
+resultado y el hallazgo saneado. Es el log técnico, distinto del informe ejecutivo. El nombre del
+archivo incorpora la referencia de auditoría para distinguir descargas.
 
-\textbf{Vista de impresión / PDF} abre el informe de esa misma auditoría. Pulsa \textbf{Imprimir
-o guardar como PDF} y elige el destino en el diálogo del navegador; usa \textbf{Cerrar} o Escape
-para volver al detalle. Ambos formatos se basan en metadatos de configuración y omiten el SSID,
-el identificador original del radio y otros datos sensibles. El PDF no se genera en el servidor.
+\textbf{Vista de impresión / PDF} abre el informe ejecutivo de esa misma auditoría. Pulsa
+\textbf{Imprimir o guardar como PDF} y elige el destino en el diálogo del navegador; usa
+\textbf{Cerrar} o Escape para volver al detalle. Además, desde el \textbf{Panel}, \textbf{Informe
+ejecutivo} genera un informe consolidado del laboratorio (resumen por nivel y radios que requieren
+atención), también imprimible a PDF. Todos se basan en metadatos de configuración y omiten el
+SSID, el identificador original del radio y otros datos sensibles. El PDF no se genera en el
+servidor.
 \begin{nota}[Privacidad]
 El alias es un seudónimo, no una anonimización irreversible: si el identificador original es
 predecible, su hash puede compararse con valores conocidos. Los filtros de texto tampoco
@@ -200,18 +214,53 @@ interpretar la alerta. Para volver a ver todos los registros, borra el identific
 \caption{Vista responsiva de Alertas en pantalla móvil (\texttt{390x844}).}\fuente{Elaboración propia}
 \end{figure}
 
-\section{Diccionarios y alcances de la API}
-La API local autenticada permite crear y consultar diccionarios de ensayo con
-\texttt{POST /api/v1/dictionaries?name=...}, \texttt{GET /api/v1/dictionaries} y
-\texttt{GET /api/v1/dictionaries/\{id\}}; \texttt{DELETE /api/v1/dictionaries/\{id\}} retira el
-contenido y conserva los metadatos. El archivo debe ser texto UTF-8, con un máximo de 64 KiB y
-1000 entradas; las respuestas devuelven metadatos, no el contenido. La eliminación es lógica:
-los respaldos y archivos SQLite/WAL pueden conservar restos.
+\section{Configuración del laboratorio}
+Abre \textbf{Configuración} para administrar la sesión local. \textbf{Datos del backend} recarga
+la información cuando lo necesites; no se actualiza sola. \textbf{Credencial del auditor jefe}
+configura, cambia o retira la credencial que protege los alcances sensibles: cuando está
+configurada, otorgar \texttt{controlledCapture} o \texttt{controlledCredentialTest} exige esa
+credencial (mínimo 12 caracteres). \textbf{Reglas de evaluación} permite al personal de TI
+definir el estándar del laboratorio: cada una de las ocho reglas (\texttt{N01}, \texttt{R01},
+\texttt{R02}, \texttt{U01}, \texttt{U02}, \texttt{U03}, \texttt{R03}, \texttt{R04}) tiene un
+nombre descriptivo editable, la explicación, las recomendaciones y las limitaciones que verá cada
+auditoría. La evaluación y las alertas usan estas reglas, y sus cambios quedan versionados.
+\begin{nota}[Privacidad]
+La credencial del jefe se guarda como un resumen con sal (no en claro) y la interfaz nunca la
+muestra. Define y cambia la credencial en el equipo local; no la compartas por canales abiertos.
+\end{nota}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/09-configuracion.png}
+\caption{Configuración con la credencial del auditor jefe y el editor de reglas del estándar.}\fuente{Elaboración propia}
+\end{figure}
 
-La API admite los alcances \texttt{passiveDiscovery}, \texttt{configurationAssessment},
-\texttt{controlledCapture} y \texttt{controlledCredentialTest}. El primero puede registrarse
-antes de la observación; los demás requieren un radio existente. La interfaz local solo registra
-permisos \texttt{configurationAssessment}; conceder un alcance no inicia ninguna operación.
+\section{Diccionarios y prueba controlada}
+\textbf{Diccionarios} gestiona las listas de contraseñas candidatas que el motor del laboratorio
+usa fuera del navegador. Carga una lista con un nombre y una entrada por línea; la tabla
+\textbf{Diccionarios registrados} muestra entradas, tamaño, un resumen SHA-256 y la fecha, con
+las acciones \textbf{Corregir} (reemplazar el contenido por si te equivocaste) y \textbf{Retirar}.
+El archivo debe ser texto UTF-8, con un máximo de 64 KiB y 1000 entradas; el contenido no se
+vuelve a mostrar. La retirada es lógica: los respaldos y archivos SQLite/WAL pueden conservar
+restos.
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/10-diccionarios.png}
+\caption{Módulo de Diccionarios con una lista de ensayo cargada.}\fuente{Elaboración propia}
+\end{figure}
+
+\textbf{Prueba controlada} muestra el \textbf{Registro de pruebas} del motor: radio, resultado
+(recuperada o no), estado, entradas e intentos, tiempo y referencia de captura. La recuperación
+WPA2-PSK la ejecuta la herramienta del laboratorio (\texttt{lab\_credential\_test}) con un permiso
+\texttt{controlledCredentialTest} y un diccionario registrado; el navegador no ejecuta la
+recuperación ni introduce contraseñas.
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/11-prueba.png}
+\caption{Registro de pruebas controladas con el resultado saneado de una recuperación.}\fuente{Elaboración propia}
+\end{figure}
+
+La API local autenticada admite los alcances \texttt{passiveDiscovery},
+\texttt{configurationAssessment}, \texttt{controlledCapture} y \texttt{controlledCredentialTest}.
+El primero puede registrarse antes de la observación; los demás requieren un radio existente. La
+interfaz registra permisos \texttt{configurationAssessment} desde Autorización y muestra el
+registro de pruebas controladas; conceder un alcance no inicia ninguna operación.
 
 \section{Solución de Problemas}
 \subsection{Mensajes comunes}
@@ -232,8 +281,9 @@ Origen no permitido & La solicitud no vino del frontend local autorizado. & Usa 
 
 \subsection{Limitaciones conocidas}
 \begin{itemize}[leftmargin=1.4em]
-  \item La interfaz local aún no gestiona diccionarios ni alcances controlados; esas
-        operaciones se realizan por API.
+  \item La gestión de diccionarios y el registro de pruebas controladas ya están integrados en
+        la interfaz local; la captura y la recuperación de credenciales las ejecuta el motor del
+        laboratorio fuera del navegador, y la interfaz solo muestra sus resultados.
   \item Los datos sintéticos sirven para verificar la integración y no demuestran una
         medición de campo.
   \item No se guardan secretos, tokens, contraseñas, MAC, BSSID ni direcciones IP en las

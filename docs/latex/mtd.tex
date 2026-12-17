@@ -28,8 +28,8 @@ WiFiAudit se desarrolló con las siguientes tecnologías:
   \item \textbf{Lenguaje:} Python 3.14.
   \item \textbf{API local:} FastAPI, Starlette, Pydantic y Uvicorn.
   \item \textbf{Persistencia:} SQLite (biblioteca estándar), con esquema versionado y migraciones.
-  \item \textbf{Motor inalámbrico:} \texttt{netsh} (Windows) para descubrimiento;
-        \texttt{dumpcap}/\texttt{tshark} para la captura EAPOL (EP4) en Linux.
+  \item \textbf{Motor inalámbrico:} \texttt{netsh} (Windows) o \texttt{nmcli} (Linux) para el
+        descubrimiento; \texttt{dumpcap}/\texttt{tshark} para la captura EAPOL (EP4) en Linux.
   \item \textbf{Criptografía:} \texttt{hashlib} (PBKDF2-HMAC-SHA1) y \texttt{hmac} para la
         verificación WPA2-PSK.
   \item \textbf{Interfaz:} aplicación web local (HTML, CSS y JavaScript) servida por un proxy
@@ -38,27 +38,28 @@ WiFiAudit se desarrolló con las siguientes tecnologías:
 \end{itemize}
 
 \section{Requisitos Funcionales}
-El estado corresponde al avance verificado del repositorio. «Parcial» indica función
-disponible a falta de revisión visual o validación puntual; «Demostrado» indica evidencia
-reproducible (sintética o de campo según el requisito).
+Los quince requisitos funcionales fueron revisados y aprobados conforme a la matriz de
+aceptación (15/12/2026). «Demostrado» indica evidencia reproducible; entre paréntesis se señala
+el tipo de evidencia: campo (EP5 o laboratorio), sintético (demostración reproducible) o
+interfaz (integración local verificada).
 \begin{longtable}{p{1.2cm} p{8.2cm} p{3.6cm}}
 \toprule
 \textbf{RF} & \textbf{Descripción} & \textbf{Estado} \\
 \midrule
 \endhead
-RF01 & Detectar y listar redes propias & Parcial \\
-RF02 & Identificar el protocolo de seguridad & Parcial \\
-RF03 & Mostrar ID, canal, señal y cifrado & Parcial \\
+RF01 & Detectar y listar redes propias & Demostrado (campo EP5) \\
+RF02 & Identificar el protocolo de seguridad & Demostrado (campo EP5) \\
+RF03 & Mostrar ID, canal, señal y cifrado & Demostrado (campo EP5) \\
 RF04 & Evaluar la fortaleza de la configuración & Demostrado (sintético) \\
-RF05 & Capturar autenticación controlada & Demostrado (captura física) \\
+RF05 & Capturar autenticación controlada & Demostrado (campo) \\
 RF06 & Ejecutar prueba de diccionario autorizada & Demostrado (campo) \\
-RF07 & Gestionar diccionarios & Parcial (API) \\
-RF08 & Reportar tiempo y resultado de recuperación & Demostrado \\
+RF07 & Gestionar diccionarios & Demostrado (interfaz) \\
+RF08 & Reportar tiempo y resultado de recuperación & Demostrado (campo) \\
 RF09 & Detectar indicios de AP sospechoso & Demostrado (campo) \\
-RF10 & Panel de inventario y nivel de seguridad & Parcial \\
+RF10 & Panel de inventario y nivel de seguridad & Demostrado (interfaz) \\
 RF11 & Recomendar mejoras & Demostrado (sintético) \\
 RF12 & Historial de auditorías & Demostrado \\
-RF13 & Exportar informe & Parcial \\
+RF13 & Exportar informe & Demostrado (interfaz) \\
 RF14 & Confirmar propiedad y autorización por radio & Demostrado (API) \\
 RF15 & Mostrar advertencias de uso autorizado & Demostrado (interfaz) \\
 \bottomrule
@@ -78,10 +79,10 @@ lógica de negocio, la persistencia y el motor inalámbrico.
   arr/.style={-{Latex[length=2mm]},gray!60!black}]
   \node[capa] (ui) {Interfaz web local\\\footnotesize prototipo/ + serve\_frontend};
   \node[capa,below=0.9cm of ui] (api) {API local (FastAPI)\\\footnotesize backend/app.py --- /api/v1};
-  \node[mod,below=0.9cm of api,xshift=-3.3cm] (rules) {Evaluación\\\footnotesize rules.py / org\_policy.py};
+  \node[mod,below=0.9cm of api,xshift=-3.3cm] (rules) {Reglas y alertas\\\footnotesize rules.py / org\_policy.py / alert\_policy.py};
   \node[mod,below=0.9cm of api,xshift=3.3cm] (ctrl) {Trabajos y diccionarios\\\footnotesize controlled.py};
-  \node[capa,below=2.4cm of api] (db) {Persistencia SQLite\\\footnotesize database.py (esquema 5)};
-  \node[capa,right=2.2cm of api] (motor) {Motor inalámbrico\\\footnotesize motor\_wifi/};
+  \node[capa,below=2.4cm of api] (db) {Persistencia SQLite\\\footnotesize database.py (esquema 7)};
+  \node[capa,right=2.2cm of api] (motor) {Motor inalámbrico\\\footnotesize motor\_wifi/ (netsh / nmcli)};
   \draw[arr] (ui) -- node[right]{\footnotesize HTTP+token} (api);
   \draw[arr] (api) -- (rules);
   \draw[arr] (api) -- (ctrl);
@@ -94,8 +95,9 @@ lógica de negocio, la persistencia y el motor inalámbrico.
 \fuente{Elaboración propia}
 \end{figure}
 
-El \textbf{motor inalámbrico} (\texttt{motor\_wifi/}) descubre radios autorizados a partir de
-\texttt{netsh}, consulta permisos vigentes y envía observaciones; incluye el proveedor de
+El \textbf{motor inalámbrico} (\texttt{motor\_wifi/}) descubre radios autorizados con
+\texttt{netsh} en Windows o \texttt{nmcli} en Linux, consulta permisos vigentes y envía
+observaciones; incluye el proveedor de
 captura EP4 (\texttt{controlled\_capture.py}), el motor de recuperación WPA2 de RF06
 (\texttt{credential\_test.py}) y los indicios EP5 (\texttt{suspicious\_ap.py}). La \textbf{API
 local} valida el token Bearer y los permisos antes de aceptar datos o evaluar. La
@@ -109,9 +111,12 @@ auditoría.
 \textbf{Módulo / tipo} & \textbf{Responsabilidad} \\
 \midrule
 \endhead
-\texttt{backend/app.py} & Rutas \texttt{/api/v1}: observaciones, permisos, auditorías, diccionarios, alertas, trabajos y estado de política. \\
+\texttt{backend/app.py} & Rutas \texttt{/api/v1}: observaciones, permisos, autorizaciones, auditorías, diccionarios, alertas, trabajos, reglas e indicadores de alerta, credencial del jefe y estado de política. \\
 \texttt{backend/rules.py} & Clasifica metadatos y entrega nivel, explicación, recomendaciones y limitaciones. \\
-\texttt{backend/database.py} & SQLite, esquema 5 y migraciones; instantáneas de auditoría. \\
+\texttt{backend/org\_policy.py} & Política firmada del jefe y reglas locales del estándar (nombre, explicación, recomendaciones y límites); plantilla y validación. \\
+\texttt{backend/alert\_policy.py} & Catálogo editable de indicadores de alerta anclados al estándar de TI. \\
+\texttt{backend/database.py} & SQLite, esquema 7 y migraciones; instantáneas de auditoría, configuración y motivo del permiso. \\
+\texttt{motor\_wifi/netsh.py} y \texttt{nmcli.py} & Descubrimiento de radios autorizados: \texttt{netsh} (Windows) y \texttt{nmcli} (Linux). \\
 \texttt{motor\_wifi/suspicious\_ap.py} & Indicios de AP sospechoso (RF09) con puntaje explicable. \\
 \texttt{motor\_wifi/controlled\_capture.py} & Captura EAPOL controlada (EP4): estados, permiso, retención y validez. \\
 \texttt{motor\_wifi/credential\_test.py} & Recuperación WPA2-PSK (RF06): PBKDF2, PRF y MIC; resultado saneado. \\
@@ -120,9 +125,14 @@ auditoría.
 
 \subsection{Flujos principales}
 \begin{itemize}[leftmargin=1.4em]
-  \item \textbf{Evaluación (RF04):} la interfaz registra un permiso \texttt{configurationAssessment};
-        el backend valida el permiso, aplica las reglas sobre la última observación y persiste
-        la auditoría con regla y versión.
+  \item \textbf{Evaluación (RF04):} la interfaz registra un permiso \texttt{configurationAssessment}
+        con su motivo; el backend valida el permiso, aplica las reglas (las del estándar local que
+        edita TI, o la política firmada del jefe) sobre la última observación y persiste la
+        auditoría con regla y versión.
+  \item \textbf{Permiso reforzado (alcances sensibles):} cuando el laboratorio configura la
+        credencial del auditor jefe, otorgar \texttt{controlledCapture} o
+        \texttt{controlledCredentialTest} exige esa credencial; el backend la verifica contra un
+        resumen con sal antes de registrar el permiso.
   \item \textbf{Captura EP4 (RF05):} el ejecutor local confirma el permiso \texttt{controlledCapture},
         captura la secuencia EAPOL, valida el intercambio y guarda una referencia saneada.
   \item \textbf{Prueba de diccionario (RF06/RF08):} con un handshake propio, el motor deriva el
@@ -179,7 +189,8 @@ record = {"status": body.result.status, "recovered": ...,
 
 \section{Interfaz de Usuario}
 La interfaz local presenta el inventario, la autorización por radio, la evaluación, el
-historial de auditorías y las alertas. Las pantallas y su recorrido se documentan en el
+historial de auditorías, las alertas, la configuración del estándar, los diccionarios y el
+registro de pruebas controladas. Las pantallas y su recorrido se documentan en el
 \emph{Manual de Usuario}; a continuación se señalan las vistas principales.
 
 \subsection{Página principal e inventario}
@@ -224,6 +235,28 @@ historial de auditorías y las alertas. Las pantallas y su recorrido se document
 \begin{figure}[H]\centering
 \includegraphics[width=0.38\textwidth]{img/08-alertas-movil.png}
 \caption{Vista móvil de Alertas (\texttt{390x844}).}\fuente{Elaboración propia}
+\end{figure}
+
+\subsection{Configuración, diccionarios y prueba controlada}
+La sección \textbf{Configuración} reúne la recarga de datos, la credencial del auditor jefe que
+protege los alcances sensibles y el editor de las ocho reglas del estándar (con nombre
+descriptivo, explicación, recomendaciones y limitaciones). Los \textbf{Diccionarios} y la
+\textbf{Prueba controlada} integran en la interfaz la gestión de listas de ensayo y el registro
+de resultados saneados del motor.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/09-configuracion.png}
+\caption{Configuración con la credencial del auditor jefe y el editor de reglas del estándar.}\fuente{Elaboración propia}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/10-diccionarios.png}
+\caption{Módulo de Diccionarios con una lista de ensayo registrada.}\fuente{Elaboración propia}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\textwidth]{img/11-prueba.png}
+\caption{Registro de pruebas controladas con el resultado saneado de una recuperación.}\fuente{Elaboración propia}
 \end{figure}
 
 \end{document}

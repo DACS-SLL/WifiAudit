@@ -59,14 +59,21 @@ El modo instalable opcional exige una política de reglas firmada y una credenci
 
 ## Documentación de la entrega
 
-- [Manual de usuario](docs/manual/README.md): avance de Álvaro, todavía sujeto a revisión final.
-- [Memoria técnico descriptiva](docs/memoria/memoria-tecnica.md): arquitectura, alcance demostrado y límites actuales.
+**Documentos de presentación (PDF, listos para sustentar):**
+
+- **[Manual de Usuario (PDF)](docs/latex/manual-usuario.pdf)** — recorrido completo de la interfaz local con capturas de la versión final (fuente LaTeX: `docs/latex/manual-usuario.tex`).
+- **[Memoria Técnico Descriptiva — MTD (PDF)](docs/latex/mtd.pdf)** — objetivo, tecnologías, requisitos funcionales, arquitectura e implementación (fuente LaTeX: `docs/latex/mtd.tex`).
+
+**Material de apoyo:**
+
+- [Manual de usuario (Markdown)](docs/manual/README.md) y [memoria técnica (Markdown)](docs/memoria/memoria-tecnica.md).
+- [Guía de demostración en Linux](docs/pruebas/guia-demo-linux.md): montar el recorrido completo desde esta rama, sin esperar la fusión.
 - [Contrato API vigente](docs/contrato-api.md), [OpenAPI](docs/openapi.json) y [modelo de datos](docs/modelo-datos.md).
 - [Reglas de evaluación](docs/reglas-seguridad.md), [evidencia EP1–EP3](docs/pruebas/ep1-ep3-en-vivo.md), [estado EP4](docs/pruebas/captura.md), [guía de campo EP5](docs/pruebas/ep5-laboratorio.md) y [guía de campo RF06](docs/pruebas/rf06-laboratorio.md).
 - [Registro de asistencia de IA](docs/registro-ia.md) y [convenciones de contribución](CONTRIBUTING.md).
 
 Las versiones antiguas del contrato permanecen en el historial Git; el contrato vigente es `docs/contrato-api.md`.
 
-## Descargar para presentar el avance
+## Descargar para presentar
 
-En GitHub, abre la rama `main` del repositorio y selecciona **Code → Download ZIP**. Descomprime el archivo y ejecuta los comandos anteriores desde esa carpeta. El ZIP incluye código, documentación y pruebas; no incluye `.venv`, la base local ni datos privados.
+Para la sustentación con la versión final, abre en GitHub la rama `feat/uiMarcaVerdeYLimpieza` (el rediseño vive ahí mientras no se fusione a `main`) y selecciona **Code → Download ZIP**. Descomprime el archivo y ejecuta los comandos anteriores desde esa carpeta. El ZIP incluye el código, los dos documentos de presentación en PDF (`docs/latex/manual-usuario.pdf` y `docs/latex/mtd.pdf`), el resto de la documentación y las pruebas; no incluye `.venv`, la base local ni datos privados. Para el recorrido en Linux, sigue la [guía de demostración](docs/pruebas/guia-demo-linux.md).
