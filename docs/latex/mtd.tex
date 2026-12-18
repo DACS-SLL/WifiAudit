@@ -1,5 +1,6 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage{wifiaudit-doc}
+\usetikzlibrary{shapes.geometric,shapes.multipart,calc}
 \fijarcabecera{WiFiAudit}{MTD}
 
 \begin{document}
@@ -141,6 +142,276 @@ auditoría.
   \item \textbf{Indicios EP5 (RF09):} el motor compara el escaneo con la línea base autorizada y
         publica alertas con indicadores y limitaciones para revisión humana.
 \end{itemize}
+
+\subsection{Diagramas de Secuencia}
+\subsubsection*{Evaluación de configuración (RF04)}
+Secuencia de mensajes entre la interfaz, la API local, las reglas y la persistencia al
+registrar un permiso y evaluar la configuración de un radio autorizado.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]}]
+  \foreach \x/\lbl in {0/Interfaz web, 3.6/API local, 7.2/Reglas, 10.8/SQLite}{
+    \node[draw,fill=blue!6,minimum width=2.4cm,minimum height=0.7cm] at (\x,0) {\lbl};
+    \draw[dashed,gray!70] (\x,-0.45) -- (\x,-6.4);
+  }
+  \draw[->,thick] (0,-1.0) -- node[above,font=\scriptsize]{registrar permiso + motivo} (3.6,-1.0);
+  \draw[->,thick] (3.6,-1.65) -- ++(1.0,0) -- ++(0,-0.5) -- (3.6,-2.15);
+  \node[anchor=west,font=\scriptsize] at (4.7,-1.9) {validar token y permiso};
+  \draw[->,thick] (3.6,-2.7) -- node[above,font=\scriptsize]{evaluar última observación} (7.2,-2.7);
+  \draw[->,thick,dashed,gray!60!black] (7.2,-3.3) -- node[above,font=\scriptsize]{nivel + recomendaciones} (3.6,-3.3);
+  \draw[->,thick] (3.6,-3.9) -- node[above,font=\scriptsize]{persistir auditoría (regla + versión)} (10.8,-3.9);
+  \draw[->,thick,dashed,gray!60!black] (10.8,-4.5) -- node[above,font=\scriptsize]{id de auditoría} (3.6,-4.5);
+  \draw[->,thick,dashed,gray!60!black] (3.6,-5.1) -- node[above,font=\scriptsize]{resultado de la evaluación} (0,-5.1);
+\end{tikzpicture}
+\caption{Diagrama de secuencia de la evaluación de configuración (RF04).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsubsection*{Captura controlada EAPOL (RF05)}
+El ejecutor local confirma el permiso \texttt{controlledCapture}, captura la secuencia EAPOL y
+registra una referencia saneada en la persistencia.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]}]
+  \foreach \x/\lbl in {0/Ejecutor local, 4.2/API local, 8.4/SQLite}{
+    \node[draw,fill=blue!6,minimum width=2.8cm,minimum height=0.7cm] at (\x,0) {\lbl};
+    \draw[dashed,gray!70] (\x,-0.45) -- (\x,-6.3);
+  }
+  \draw[->,thick] (0,-1.0) -- node[above,font=\scriptsize]{consultar permiso controlledCapture} (4.2,-1.0);
+  \draw[->,thick] (4.2,-1.6) -- node[above,font=\scriptsize]{buscar permiso vigente} (8.4,-1.6);
+  \draw[->,thick,dashed,gray!60!black] (8.4,-2.2) -- node[above,font=\scriptsize]{permiso válido} (4.2,-2.2);
+  \draw[->,thick,dashed,gray!60!black] (4.2,-2.8) -- node[above,font=\scriptsize]{autorizado} (0,-2.8);
+  \draw[->,thick] (0,-3.45) -- ++(1.0,0) -- ++(0,-0.5) -- (0,-3.95);
+  \node[anchor=west,font=\scriptsize] at (1.1,-3.7) {capturar y validar EAPOL (dumpcap/tshark)};
+  \draw[->,thick] (0,-4.5) -- node[above,font=\scriptsize]{registrar referencia saneada} (4.2,-4.5);
+  \draw[->,thick] (4.2,-5.1) -- node[above,font=\scriptsize]{persistir referencia} (8.4,-5.1);
+  \draw[->,thick,dashed,gray!60!black] (4.2,-5.7) -- node[above,font=\scriptsize]{referenceId} (0,-5.7);
+\end{tikzpicture}
+\caption{Diagrama de secuencia de la captura controlada EAPOL (RF05).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsubsection*{Detección de AP sospechoso (RF09)}
+El motor compara el escaneo con la línea base autorizada; la API calcula el puntaje y publica
+alertas con indicadores para revisión humana.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]}]
+  \foreach \x/\lbl in {0/Motor inalámbrico, 4.2/API local, 8.4/SQLite}{
+    \node[draw,fill=blue!6,minimum width=2.8cm,minimum height=0.7cm] at (\x,0) {\lbl};
+    \draw[dashed,gray!70] (\x,-0.45) -- (\x,-6.0);
+  }
+  \draw[->,thick] (0,-1.0) -- ++(1.0,0) -- ++(0,-0.5) -- (0,-1.5);
+  \node[anchor=west,font=\scriptsize] at (1.1,-1.25) {escanear radios (netsh/nmcli)};
+  \draw[->,thick] (0,-2.1) -- node[above,font=\scriptsize]{enviar escaneo observado} (4.2,-2.1);
+  \draw[->,thick] (4.2,-2.7) -- node[above,font=\scriptsize]{leer línea base autorizada} (8.4,-2.7);
+  \draw[->,thick,dashed,gray!60!black] (8.4,-3.3) -- node[above,font=\scriptsize]{línea base} (4.2,-3.3);
+  \draw[->,thick] (4.2,-3.95) -- ++(1.0,0) -- ++(0,-0.5) -- (4.2,-4.45);
+  \node[anchor=west,font=\scriptsize] at (5.3,-4.2) {calcular puntaje e indicadores};
+  \draw[->,thick] (4.2,-5.0) -- node[above,font=\scriptsize]{guardar alerta (puntaje $\geq$ umbral)} (8.4,-5.0);
+  \draw[->,thick,dashed,gray!60!black] (4.2,-5.6) -- node[above,font=\scriptsize]{alertas publicadas} (0,-5.6);
+\end{tikzpicture}
+\caption{Diagrama de secuencia de la detección de AP sospechoso (RF09).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsection{Diagramas de Flujo}
+\subsubsection*{Autorización y evaluación}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},node distance=0.75cm and 1.3cm,
+  term/.style={draw,rounded corners=10pt,fill=green!8,minimum width=3.2cm,minimum height=0.7cm,align=center},
+  proc/.style={draw,fill=blue!5,minimum width=3.8cm,minimum height=0.7cm,align=center},
+  dec/.style={draw,diamond,aspect=2.4,fill=orange!12,align=center,inner sep=1pt},
+  flow/.style={->,thick}]
+  \node[term] (ini) {Inicio};
+  \node[proc,below=of ini] (sel) {Seleccionar radio autorizado};
+  \node[dec,below=of sel] (prop) {¿Propiedad\\confirmada?};
+  \node[proc,below=of prop] (perm) {Registrar permiso con motivo};
+  \node[dec,below=of perm] (sens) {¿Alcance\\sensible?};
+  \node[proc,below=of sens] (reglas) {Aplicar reglas sobre la observación};
+  \node[proc,below=of reglas] (pers) {Persistir auditoría (regla + versión)};
+  \node[proc,below=of pers] (show) {Mostrar nivel y recomendaciones};
+  \node[term,below=of show] (fin) {Fin};
+  \node[proc,right=2.6cm of prop] (block) {Bloquear y avisar};
+  \node[proc,right=2.6cm of sens] (cred) {Pedir credencial del jefe};
+  \draw[flow] (ini)--(sel);
+  \draw[flow] (sel)--(prop);
+  \draw[flow] (prop)-- node[left,font=\scriptsize]{Sí} (perm);
+  \draw[flow] (prop)-- node[above,font=\scriptsize]{No} (block);
+  \draw[flow] (perm)--(sens);
+  \draw[flow] (sens)-- node[left,font=\scriptsize]{No} (reglas);
+  \draw[flow] (sens)-- node[above,font=\scriptsize]{Sí} (cred);
+  \draw[flow] (cred) |- (reglas);
+  \draw[flow] (reglas)--(pers);
+  \draw[flow] (pers)--(show);
+  \draw[flow] (show)--(fin);
+\end{tikzpicture}
+\caption{Diagrama de flujo de la autorización por radio y la evaluación.}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsubsection*{Clasificación de AP sospechoso (RF09)}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},node distance=0.75cm and 1.3cm,
+  term/.style={draw,rounded corners=10pt,fill=green!8,minimum width=3.2cm,minimum height=0.7cm,align=center},
+  proc/.style={draw,fill=blue!5,minimum width=4cm,minimum height=0.7cm,align=center},
+  dec/.style={draw,diamond,aspect=2.4,fill=orange!12,align=center,inner sep=1pt},
+  flow/.style={->,thick}]
+  \node[term] (ini) {Inicio};
+  \node[proc,below=of ini] (scan) {Escanear radios (netsh/nmcli)};
+  \node[proc,below=of scan] (base) {Comparar con la línea base autorizada};
+  \node[proc,below=of base] (sum) {Sumar indicadores con su peso};
+  \node[dec,below=of sum] (d1) {¿puntaje\\$\geq 60$?};
+  \node[dec,below=of d1] (d2) {¿puntaje\\$\geq 30$?};
+  \node[proc,below=of d2] (norm) {Clasificar: normal (sin alerta)};
+  \node[term,below=of norm] (fin) {Fin};
+  \node[proc,right=2.6cm of d1] (susp) {Clasificar: sospechoso};
+  \node[proc,right=2.6cm of d2] (rev) {Clasificar: revisar};
+  \node[proc,below=0.9cm of rev] (pub) {Publicar alerta con indicadores};
+  \draw[flow] (ini)--(scan);
+  \draw[flow] (scan)--(base);
+  \draw[flow] (base)--(sum);
+  \draw[flow] (sum)--(d1);
+  \draw[flow] (d1)-- node[left,font=\scriptsize]{No} (d2);
+  \draw[flow] (d1)-- node[above,font=\scriptsize]{Sí} (susp);
+  \draw[flow] (d2)-- node[left,font=\scriptsize]{No} (norm);
+  \draw[flow] (d2)-- node[above,font=\scriptsize]{Sí} (rev);
+  \draw[flow] (norm)--(fin);
+  \draw[flow] (rev)--(pub);
+  \draw[flow] (susp.east) -- ++(0.5,0) |- (pub.east);
+  \draw[flow] (pub.south) |- (fin.east);
+\end{tikzpicture}
+\caption{Diagrama de flujo de la clasificación de AP sospechoso por puntaje (RF09).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsubsection*{Exportación de informe (RF12/RF13)}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},node distance=0.8cm and 1.3cm,
+  term/.style={draw,rounded corners=10pt,fill=green!8,minimum width=3.2cm,minimum height=0.7cm,align=center},
+  proc/.style={draw,fill=blue!5,minimum width=5cm,minimum height=0.7cm,align=center},
+  dec/.style={draw,diamond,aspect=2.4,fill=orange!12,align=center,inner sep=1pt},
+  flow/.style={->,thick}]
+  \node[term] (ini) {Inicio};
+  \node[proc,below=of ini] (hist) {Abrir el historial de auditorías};
+  \node[proc,below=of hist] (sel) {Seleccionar una auditoría persistida};
+  \node[proc,below=of sel] (gen) {Generar el informe ejecutivo};
+  \node[proc,below=of gen] (san) {Sanear: alias SHA-256 (SSID/BSSID/MAC/IP)};
+  \node[dec,below=of san] (d) {¿Exportar?};
+  \node[proc,below=of d] (dl) {Descargar informe + log (JSON Lines, NIST AU-3)};
+  \node[term,below=of dl] (fin) {Fin};
+  \node[proc,right=2.4cm of d] (no) {Solo visualizar};
+  \draw[flow] (ini)--(hist);
+  \draw[flow] (hist)--(sel);
+  \draw[flow] (sel)--(gen);
+  \draw[flow] (gen)--(san);
+  \draw[flow] (san)--(d);
+  \draw[flow] (d)-- node[left,font=\scriptsize]{Sí} (dl);
+  \draw[flow] (d)-- node[above,font=\scriptsize]{No} (no);
+  \draw[flow] (dl)--(fin);
+  \draw[flow] (no) |- (fin);
+\end{tikzpicture}
+\caption{Diagrama de flujo de la exportación de informe y log de auditoría (RF12/RF13).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsection{Diagramas de Actividades}
+\subsubsection*{Captura EP4 y prueba de diccionario}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},node distance=0.7cm and 1.1cm,
+  act/.style={draw,rounded corners=4pt,fill=blue!5,minimum width=4.4cm,minimum height=0.65cm,align=center},
+  dec/.style={draw,diamond,aspect=2.4,fill=orange!12,align=center,inner sep=1pt},
+  flow/.style={->,thick}]
+  \node[circle,fill=black,minimum size=6pt,inner sep=0] (s) {};
+  \node[act,below=of s] (perm) {Confirmar permiso controlledCapture};
+  \node[act,below=of perm] (cap) {Capturar secuencia EAPOL};
+  \node[dec,below=of cap] (val) {¿Handshake\\válido?};
+  \node[act,below=of val] (save) {Guardar referencia saneada};
+  \node[act,below=of save] (pmk) {Derivar PMK por cada candidato};
+  \node[dec,below=of pmk] (mic) {¿MIC\\coincide?};
+  \node[act,below=of mic] (job) {Registrar en /jobs tiempo y resultado saneado};
+  \node[circle,draw,minimum size=9pt,inner sep=0,below=1cm of job] (f) {};
+  \node[circle,fill=black,minimum size=4pt,inner sep=0] at (f) {};
+  \node[act,right=2.2cm of val] (disc) {Descartar captura};
+  \node[act,right=2.2cm of mic] (nrec) {Marcar «no recuperada»};
+  \draw[flow] (s)--(perm);
+  \draw[flow] (perm)--(cap);
+  \draw[flow] (cap)--(val);
+  \draw[flow] (val)-- node[left,font=\scriptsize]{Sí} (save);
+  \draw[flow] (val)-- node[above,font=\scriptsize]{No} (disc);
+  \draw[flow] (save)--(pmk);
+  \draw[flow] (pmk)--(mic);
+  \draw[flow] (mic)-- node[left,font=\scriptsize]{coincide} (job);
+  \draw[flow] (mic)-- node[above,font=\scriptsize]{agota lista} (nrec);
+  \draw[flow] (nrec) |- (job);
+  \draw[flow] (job)--(f);
+  \draw[flow] (disc) |- (f);
+\end{tikzpicture}
+\caption{Diagrama de actividades de la captura controlada (RF05) y la prueba de diccionario (RF06/RF08).}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsubsection*{Descubrimiento y envío de observación}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\footnotesize,>={Latex[length=2mm]},node distance=0.7cm and 1.1cm,
+  act/.style={draw,rounded corners=4pt,fill=blue!5,minimum width=5cm,minimum height=0.65cm,align=center},
+  dec/.style={draw,diamond,aspect=2.4,fill=orange!12,align=center,inner sep=1pt},
+  flow/.style={->,thick}]
+  \node[circle,fill=black,minimum size=6pt,inner sep=0] (s) {};
+  \node[act,below=of s] (pick) {Seleccionar escáner (netsh / nmcli)};
+  \node[act,below=of pick] (scan) {Escanear radios del entorno};
+  \node[act,below=of scan] (filt) {Filtrar radios autorizados};
+  \node[dec,below=of filt] (perm) {¿Permiso\\vigente?};
+  \node[act,below=of perm] (build) {Construir observación (ID, canal, señal, cifrado)};
+  \node[act,below=of build] (send) {Enviar observación a la API (token)};
+  \node[act,below=of send] (save) {La API persiste la instantánea};
+  \node[circle,draw,minimum size=9pt,inner sep=0,below=1cm of save] (f) {};
+  \node[circle,fill=black,minimum size=4pt,inner sep=0] at (f) {};
+  \node[act,right=2.2cm of perm] (skip) {Omitir radio};
+  \draw[flow] (s)--(pick);
+  \draw[flow] (pick)--(scan);
+  \draw[flow] (scan)--(filt);
+  \draw[flow] (filt)--(perm);
+  \draw[flow] (perm)-- node[left,font=\scriptsize]{Sí} (build);
+  \draw[flow] (perm)-- node[above,font=\scriptsize]{No} (skip);
+  \draw[flow] (build)--(send);
+  \draw[flow] (send)--(save);
+  \draw[flow] (save)--(f);
+  \draw[flow] (skip) |- (f);
+\end{tikzpicture}
+\caption{Diagrama de actividades del descubrimiento de radios y el envío de la observación.}
+\fuente{Elaboración propia}
+\end{figure}
+
+\subsection{Diagrama de Clases --- Componentes principales}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[font=\scriptsize,>={Latex[length=2mm]},node distance=1.1cm and 1.5cm,
+  cls/.style={draw,fill=gray!4,rectangle split,rectangle split parts=3,align=left,text width=3.5cm,inner sep=3pt},
+  rel/.style={->,thick,gray!50!black}]
+  \node[cls] (api) {\textbf{ApiLocal}
+    \nodepart{two}token Bearer\\ scopes
+    \nodepart{three}registrarPermiso()\\ evaluar()\\ persistir()};
+  \node[cls,right=of api] (reglas) {\textbf{Reglas}
+    \nodepart{two}estándar local\\ política del jefe
+    \nodepart{three}clasificar()\\ explicar()};
+  \node[cls,below=of api] (cap) {\textbf{CapturaControlada}
+    \nodepart{two}estado\\ permisoId\\ referenciaSaneada
+    \nodepart{three}confirmarPermiso()\\ capturarEAPOL()\\ validar()};
+  \node[cls,below=of reglas] (cred) {\textbf{PruebaDiccionario}
+    \nodepart{two}handshake\\ diccionario
+    \nodepart{three}derivarPMK()\\ compararMIC()\\ sanear()};
+  \node[cls,below=2.7cm of $(cap)!0.5!(cred)$] (aud) {\textbf{AuditoriaRecord}
+    \nodepart{two}nivel\\ reglaVersion\\ instantánea
+    \nodepart{three}aJSON()};
+  \draw[rel] (api) -- node[above,font=\scriptsize]{usa} (reglas);
+  \draw[rel] (api) -- (cap);
+  \draw[rel] (api) -- (cred);
+  \draw[rel] (cap) -- (aud);
+  \draw[rel] (cred) -- (aud);
+\end{tikzpicture}
+\caption{Diagrama de clases de los componentes principales y sus relaciones.}
+\fuente{Elaboración propia}
+\end{figure}
 
 \section{Implementación}
 \subsection{Estructura del Proyecto}
