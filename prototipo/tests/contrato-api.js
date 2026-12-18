@@ -34,7 +34,7 @@ function adapter(location, fetch) {
   ]);
   assert.deepEqual(JSON.parse(calls[1].options.body), {
     assetId: "lab-01", actorName: "Operador", confirmed: true,
-    scope: "configurationAssessment", validForMinutes: 60
+    scope: "configurationAssessment", validForMinutes: 60, reason: ""
   });
   assert.deepEqual(JSON.parse(calls[2].options.body), {
     assetId: "lab-01", authorizationId: "perm-01", operation: "configurationAssessment"

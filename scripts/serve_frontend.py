@@ -26,6 +26,9 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         self.forward()
 
+    def do_PUT(self):
+        self.forward()
+
     def do_DELETE(self):
         self.forward()
 
@@ -60,13 +63,17 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_error(415, "El diccionario debe ser texto UTF-8")
                 return
         body = self.rfile.read(size) if size else None
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "Content-Type": content_type,
+        }
+        chief_credential = self.headers.get("X-WiFiAudit-Chief-Token")
+        if chief_credential:
+            headers["X-WiFiAudit-Chief-Token"] = chief_credential
         connection = HTTPConnection(HOST, 8000, timeout=10)
         try:
-            connection.request(self.command, path, body=body, headers={
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json",
-                "Content-Type": content_type,
-            })
+            connection.request(self.command, path, body=body, headers=headers)
             response = connection.getresponse()
             data = response.read()
             self.send_response(response.status)

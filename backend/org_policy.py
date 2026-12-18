@@ -28,14 +28,27 @@ ALLOWED_LEVELS = {
 }
 
 
+DEFAULT_NAMES = {
+    "N01": "Conexión cableada",
+    "R01": "Red abierta",
+    "R02": "Protocolo o cifrado heredado",
+    "U01": "SAE informado como cifrado",
+    "U02": "Protocolo ausente o no cubierto",
+    "U03": "Cifrado ausente o ambiguo",
+    "R03": "Modo de transición WPA2/WPA3",
+    "R04": "WPA2/WPA3 con cifrado moderno",
+}
+
+
 def template(organization: str) -> dict:
     return {
         "organization": organization,
         "version": "org-1.0.0",
         "rules": {
             rule_id: {
-                key: default_evaluate(sample)[key]
-                for key in ("level", "explanation", "recommendations", "limitations")
+                "name": DEFAULT_NAMES[rule_id],
+                **{key: default_evaluate(sample)[key]
+                   for key in ("level", "explanation", "recommendations", "limitations")},
             }
             for rule_id, sample in SAMPLES.items()
         },
@@ -63,9 +76,12 @@ def validate(payload: dict) -> None:
     rules = payload["rules"]
     if not isinstance(rules, dict) or set(rules) != set(SAMPLES):
         raise ValueError("La política debe registrar exactamente las ocho reglas N01/R01/R02/U01/U02/U03/R03/R04.")
+    required = {"level", "explanation", "recommendations", "limitations"}
     for rule_id, rule in rules.items():
-        if not isinstance(rule, dict) or set(rule) != {"level", "explanation", "recommendations", "limitations"}:
+        if not isinstance(rule, dict) or not required.issubset(rule) or (set(rule) - required - {"name"}):
             raise ValueError(f"La regla {rule_id} está incompleta.")
+        if "name" in rule and (not isinstance(rule["name"], str) or not 1 <= len(rule["name"].strip()) <= 120):
+            raise ValueError(f"El nombre descriptivo de {rule_id} debe ser texto de hasta 120 caracteres.")
         if not isinstance(rule["level"], str) or rule["level"] not in ALLOWED_LEVELS[rule_id]:
             raise ValueError(f"La regla {rule_id} no puede reducir su clasificación mínima.")
         if not isinstance(rule["explanation"], str) or not 1 <= len(rule["explanation"].strip()) <= 500:

@@ -20,7 +20,7 @@ CREATE INDEX observations_asset_date ON observations(assetId, observedAt DESC, c
 CREATE TABLE authorizations (
     id TEXT PRIMARY KEY, assetId TEXT NOT NULL,
     actorName TEXT NOT NULL, scope TEXT NOT NULL, grantedAt TEXT NOT NULL,
-    expiresAt TEXT NOT NULL, revokedAt TEXT,
+    expiresAt TEXT NOT NULL, revokedAt TEXT, reason TEXT NOT NULL DEFAULT '',
     UNIQUE(id, assetId)
 );
 CREATE TABLE audits (
@@ -61,7 +61,10 @@ CREATE TABLE jobs (
     FOREIGN KEY(authorizationId, assetId) REFERENCES authorizations(id, assetId)
 );
 CREATE INDEX jobs_asset_date ON jobs(assetId, createdAt DESC);
-PRAGMA user_version = 5;
+CREATE TABLE app_config (
+    key TEXT PRIMARY KEY, value TEXT NOT NULL, updatedAt TEXT NOT NULL
+);
+PRAGMA user_version = 7;
 """
 
 MIGRATE_V2_TO_V3 = """
@@ -104,6 +107,18 @@ CREATE INDEX jobs_asset_date ON jobs(assetId, createdAt DESC);
 PRAGMA user_version = 5;
 """
 
+MIGRATE_V5_TO_V6 = """
+CREATE TABLE app_config (
+    key TEXT PRIMARY KEY, value TEXT NOT NULL, updatedAt TEXT NOT NULL
+);
+PRAGMA user_version = 6;
+"""
+
+MIGRATE_V6_TO_V7 = """
+ALTER TABLE authorizations ADD COLUMN reason TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 7;
+"""
+
 
 class Database:
     def __init__(self, path):
@@ -113,7 +128,7 @@ class Database:
             version = connection.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
                 connection.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nCOMMIT;")
-                version = 5
+                version = 7
             if version == 2:
                 connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V2_TO_V3 + "\nCOMMIT;")
                 version = 3
@@ -123,8 +138,14 @@ class Database:
             if version == 4:
                 connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V4_TO_V5 + "\nCOMMIT;")
                 version = 5
-            if version != 5:
-                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 5.")
+            if version == 5:
+                connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V5_TO_V6 + "\nCOMMIT;")
+                version = 6
+            if version == 6:
+                connection.executescript("BEGIN IMMEDIATE;\n" + MIGRATE_V6_TO_V7 + "\nCOMMIT;")
+                version = 7
+            if version != 7:
+                raise RuntimeError("Base anterior no compatible; respáldala y migra explícitamente al esquema 7.")
 
     @contextmanager
     def connect(self, write=False):

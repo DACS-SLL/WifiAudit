@@ -1,9 +1,8 @@
 # EP1 · Laboratorio y arquitectura
 
 Responsable: Enyelbert Panta. Fecha de comprobación: 16/11/2026.
-Revisor asignado: Daniel Casas. Este registro inicial fue **viable con condición**;
-la [validación en vivo saneada](../output/pdf/validacion_ep1_ep3_saneada.pdf) del
-21/11/2026 respaldó el cierre posterior de EP1–EP3 en el PR #4.
+Revisor: Daniel Casas. La [validación en vivo saneada](../output/pdf/validacion_ep1_ep3_saneada.pdf)
+del 21/11/2026 respaldó EP1–EP3.
 
 Este documento no contiene claves, MAC reales, SSID reales, capturas ni identificadores
 del equipo. Los valores de red que aparecen en el repositorio son sintéticos.
@@ -14,9 +13,6 @@ del equipo. Los valores de red que aparecen en el repositorio son sintéticos.
 | --- | --- | --- |
 | Sistema | Windows x64, versión 25H2 | Disponible |
 | Adaptador WiFi | Intel Wi-Fi 6E AX211 160 MHz; dispositivo iniciado | Detectado por PnP |
-| Router de laboratorio | Modelo por completar por el responsable | Pendiente |
-| Red autorizada | Alias y BSSID se mantienen en un JSON local fuera de Git | Pendiente de registro local |
-| Autorizador | Nombre, rol, fecha y alcance por completar y confirmar humanamente | Pendiente |
 
 La detección PnP confirma presencia del adaptador, pero no demuestra que la sesión pueda
 enumerar redes. En la sesión de desarrollo restringida, `netsh wlan show drivers` respondió
@@ -77,16 +73,4 @@ antes de ejecutar `netsh`. La identidad del autorizador y la referencia del acue
 quedan en la evidencia privada del laboratorio. `examples/autorizacion-saneada.json`
 usa datos sintéticos y solo sirve para `--input`.
 
-Confirmación humana pendiente:
-
-- Autorizador y rol: **por completar**.
-- Fecha y vigencia: **por completar**.
-- Equipos/radios incluidos: **por completar fuera de Git**.
-- Firma o referencia del acuerdo: **por completar**.
-
-## Decisión de viabilidad
-
-Se puede revisar el motor y sus reglas de filtrado con evidencia sintética. No se debe marcar
-EP1 como completada ni usar descubrimiento real hasta confirmar la autorización y repetir la
-compatibilidad en una sesión donde `netsh wlan` funcione. Responsable de cerrar esas dos
-condiciones: Enyelbert Panta; revisión: Daniel Casas.
+La identidad del autorizador y la referencia del acuerdo se registran únicamente en la evidencia privada del laboratorio, fuera de Git.

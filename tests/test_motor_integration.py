@@ -76,7 +76,7 @@ def test_live_flow_preflights_and_saves_authorized_radio(tmp_path):
                 patch("motor_wifi.permissions.build_opener", return_value=LocalOpener(client)), \
                 patch("motor_wifi.cli.run_netsh_scan", return_value=NETSH_SAMPLE), \
                 redirect_stdout(output):
-            assert main(["--authorization", str(registry)]) == 0
+            assert main(["--authorization", str(registry), "--scanner", "netsh"]) == 0
         saved = json.loads(output.getvalue())
         assert len(saved) == 1
         assert saved[0]["assetId"] == "lab-radio-01"
@@ -149,7 +149,7 @@ SSID 2 : LABORATORIO-DEMO
                 patch("motor_wifi.permissions.build_opener", return_value=LocalOpener(client)), \
                 patch("motor_wifi.cli.run_netsh_scan", return_value=legit_scan), \
                 redirect_stdout(output):
-            assert main(["--authorization", str(registry)]) == 0
+            assert main(["--authorization", str(registry), "--scanner", "netsh"]) == 0
         saved = json.loads(output.getvalue())
         assert [item["assetId"] for item in saved] == ["lab-radio-01", "lab-radio-02"]
         assert client.get("/api/v1/alerts").json()["items"] == []

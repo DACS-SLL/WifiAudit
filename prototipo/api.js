@@ -13,7 +13,7 @@
     try {
       response = await fetch(`/api/v1${path}`, {
         ...options,
-        headers: { "Accept": "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}) },
+        headers: { "Accept": "application/json", ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.headers || {}) },
         cache: "no-store"
       });
     } catch {
@@ -62,6 +62,57 @@
       if (!local) return { mode: "demonstration", chiefApprovalRequired: false, organization: null, rulesVersion: "demo" };
       return request("/policy/status");
     },
+    async getPolicyRules() {
+      if (!local) throw apiError("demo_only", "El editor de reglas requiere la API local.");
+      return request("/policy/rules");
+    },
+    async savePolicyRules(payload) {
+      if (!local) throw apiError("demo_only", "El editor de reglas requiere la API local.");
+      return request("/policy/rules", { method: "PUT", body: JSON.stringify(payload) });
+    },
+    async listAuthorizations(assetId = "") {
+      if (!local) return [];
+      const query = assetId ? `?assetId=${encodeURIComponent(assetId)}` : "";
+      const payload = await request(`/authorizations${query}`);
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async getAlertIndicators() {
+      if (!local) return null;
+      return request("/policy/alert-indicators");
+    },
+    async saveAlertIndicators(payload) {
+      if (!local) throw apiError("demo_only", "El catálogo de alertas requiere la API local.");
+      return request("/policy/alert-indicators", { method: "PUT", body: JSON.stringify(payload) });
+    },
+    async listDictionaries() {
+      if (!local) return [];
+      const payload = await request("/dictionaries");
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async createDictionary(name, text) {
+      if (!local) throw apiError("demo_only", "Los diccionarios requieren la API local.");
+      return request(`/dictionaries?name=${encodeURIComponent(name)}`, {
+        method: "POST", body: text, headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    },
+    async removeDictionary(id) {
+      if (!local) throw apiError("demo_only", "Los diccionarios requieren la API local.");
+      return request(`/dictionaries/${encodeURIComponent(id)}`, { method: "DELETE" });
+    },
+    async listJobs(assetId = "") {
+      if (!local) return [];
+      const query = assetId ? `?assetId=${encodeURIComponent(assetId)}` : "";
+      const payload = await request(`/jobs${query}`);
+      return Array.isArray(payload?.items) ? payload.items : [];
+    },
+    async chiefTokenStatus() {
+      if (!local) return { configured: false, managedExternally: false };
+      return request("/policy/chief-token");
+    },
+    async setChiefToken(payload) {
+      if (!local) throw apiError("demo_only", "La credencial del auditor jefe requiere la API local.");
+      return request("/policy/chief-token", { method: "PUT", body: JSON.stringify(payload) });
+    },
     async validateAuthorization({ assetId, authorizationId, scope = "configurationAssessment" }) {
       if (!local) throw apiError("demo_only", "La validación requiere la API local.");
       const permission = await request(`/authorizations/${encodeURIComponent(authorizationId)}/validity?assetId=${encodeURIComponent(assetId)}&scope=${encodeURIComponent(scope)}`);
@@ -72,14 +123,14 @@
       if (!local) return { items: structuredClone(window.WifiAuditData.networks), simulated: true };
       return { items: await allPages("networks") };
     },
-    async authorize({ assetId, networkId, actorName, confirmed, validForMinutes = 60 }) {
+    async authorize({ assetId, networkId, actorName, confirmed, validForMinutes = 60, reason = "" }) {
       if (!confirmed) {
         throw apiError("confirmation_required", "Debes confirmar propiedad y permiso para este radio.", 422);
       }
       if (!local) return { assetId: assetId || networkId, status: "Autorizada", message: "Permiso simulado para la demostración.", simulated: true };
       const permission = await request("/authorizations", {
         method: "POST",
-        body: JSON.stringify({ assetId, actorName, confirmed: true, scope: "configurationAssessment", validForMinutes })
+        body: JSON.stringify({ assetId, actorName, confirmed: true, scope: "configurationAssessment", validForMinutes, reason })
       });
       if (!permission || typeof permission.id !== "string" || permission.assetId !== assetId || permission.scope !== "configurationAssessment") throw apiError("invalid_response", "La API devolvió una autorización inválida.");
       return permission;

@@ -1,12 +1,12 @@
-# Memoria técnico descriptiva — avance WiFiAudit
+# Memoria técnico descriptiva — WiFiAudit
 
-**Corte:** 6 de diciembre de 2026. **Responsables:** Enyelbert Panta (motor y laboratorio), Daniel Casas (API, datos y evaluación), Álvaro Machaca (interfaz e informes). Este documento describe el avance verificable del repositorio; la aceptación final requiere completar la [matriz de requisitos](../pruebas/aceptacion.md).
+**Corte:** 15 de diciembre de 2026. **Responsables:** Enyelbert Panta (motor y laboratorio), Daniel Casas (API, datos y evaluación), Álvaro Machaca (interfaz e informes). Este documento describe el sistema del repositorio. La [matriz de requisitos](../pruebas/aceptacion.md) resume el estado por requisito funcional.
 
 ## Objetivo y alcance
 
 WiFiAudit permite registrar observaciones de radios propios o autorizados, evaluar sus metadatos de configuración con reglas explicables, consultar el historial y revisar indicios de AP sospechoso. El sistema está pensado para uso local de laboratorio. Una clasificación `completed` indica que terminó una evaluación; no certifica que la red sea segura.
 
-El avance permite una demostración reproducible con datos sintéticos. La validación física de EP4, los resultados DC5 y las rutas de trabajos `/jobs` continúan pendientes. El código y los ejemplos no deben confundirse con una auditoría de campo completada.
+El sistema permite una demostración reproducible con datos sintéticos. El código y los ejemplos no deben confundirse con una auditoría de campo completada.
 
 ## Arquitectura
 
@@ -31,11 +31,11 @@ El repositorio solo debe contener ejemplos y evidencia saneada. Las capturas bru
 - **Inventario y evaluación:** la API conserva observaciones, valida un permiso de evaluación y registra el resultado con regla y versión. Las pruebas del backend cubren rechazo sin permiso, persistencia y clasificación.
 - **Interfaz e informes:** el modo local muestra inventario, evaluación, historial persistido y alertas. Las pruebas de integración sintéticas verifican dos auditorías y que cada descarga corresponde a la seleccionada. El manual está en [docs/manual/README.md](../manual/README.md).
 - **Descubrimiento EP1–EP3:** el motor filtra radios autorizados y envía observaciones con `source=detected` cuando se ejecuta el escaneo real. La [evidencia saneada](../pruebas/ep1-ep3-en-vivo.md) separa pruebas de software y laboratorio.
-- **Captura EP4:** el módulo controla permiso, tiempo límite, cancelación, retención y validez de una secuencia EAPOL. La [prueba física](../pruebas/captura.md) todavía no produjo evidencia válida; Daniel debe repetirla en laboratorio.
-- **Indicios EP5/RF09:** el motor compara metadatos con una línea base autorizada y publica alertas con indicadores y limitaciones. Las pruebas disponibles son sintéticas; falta validación de campo.
+- **Captura EP4:** el módulo controla permiso, tiempo límite, cancelación, retención y validez de una secuencia EAPOL. La [prueba física](../pruebas/captura.md) del 11/12/2026 produjo una captura `completed` saneada en Linux.
+- **Indicios EP5/RF09:** el motor compara metadatos con una línea base autorizada y publica alertas con indicadores y limitaciones, con [validación de campo saneada](../pruebas/ep5-laboratorio.md) del 12/12/2026.
 
-## Verificación y pendientes
+## Verificación
 
 `python -m pytest -q` comprueba API y motor con bases temporales. Las pruebas Node en `prototipo/tests/` comprueban la interfaz y el contrato de API; `python -m scripts.demo_avance --check` comprueba el recorrido local sintético. Los comandos de reproducción están en el [README principal](../../README.md).
 
-Para la aceptación final faltan la prueba física EP4, la validación de campo de EP5, el contrato e integración de DC5 y `/jobs`, la revisión final del manual y el cierre de cada requisito con resultado observado y evidencia en la matriz. No se declara cumplimiento de los 15 requisitos solo por pasar pruebas sintéticas.
+Las pruebas sintéticas no se presentan como mediciones WiFi reales.

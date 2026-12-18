@@ -1,8 +1,7 @@
-# Prueba presencial EP4 en Ubuntu - rama de Daniel
+# Prueba presencial EP4 en Ubuntu
 
 **Alcance:** ejecutar el proveedor real ya integrado en `main` con un radio y un
-teléfono propios o expresamente autorizados. Esta herramienta local no añade rutas
-`/jobs` ni modifica la rama de Enyelbert. La API, base de datos, token y captura se
+teléfono propios o expresamente autorizados. La API, base de datos, token y captura se
 crean en un directorio temporal privado y se eliminan al finalizar. El resultado en
 pantalla contiene únicamente el estado y la referencia saneada.
 
@@ -13,16 +12,15 @@ pantalla contiene únicamente el estado y la referencia saneada.
 2. Mientras haya Internet, obtener esta rama y sus dependencias Python:
 
    ```bash
-   git clone --branch feat/danielPruebaCapturaEp4 https://github.com/DACS-SLL/WifiAudit.git
+   git clone https://github.com/DACS-SLL/WifiAudit.git
    cd WifiAudit
    python3 -m venv .venv
    .venv/bin/python -m pip install -r requirements-dev.txt -c constraints.txt
    sudo apt update && sudo apt install -y iw tshark
    ```
 
-   Si la rama aún no está publicada, trasladar una copia del checkout local de Daniel
-   por un medio privado. Al ser Ubuntu *live* sin persistencia, la instalación y el
-   checkout pueden perderse al reiniciar.
+   Al ser Ubuntu *live* sin persistencia, la instalación y el checkout pueden perderse
+   al reiniciar.
 
 3. Enyelbert lleva el router y un teléfono propio, confirma el alcance autorizado y
    consulta en privado el SSID, BSSID del radio, MAC WiFi del teléfono **para esa red**,

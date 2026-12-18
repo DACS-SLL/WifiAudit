@@ -169,7 +169,7 @@ SSID 1 : LAB-ENGLISH
     def test_live_scan_is_blocked_before_netsh_without_permission_id(self):
         with patch.dict("os.environ", {"WIFIAUDIT_API_TOKEN": "test-token-with-at-least-32-characters"}), \
                 patch("motor_wifi.cli.run_netsh_scan") as scan:
-            result = main(["--authorization", "examples/autorizacion-saneada.json"])
+            result = main(["--authorization", "examples/autorizacion-saneada.json", "--scanner", "netsh"])
         self.assertEqual(2, result)
         scan.assert_not_called()
 
@@ -209,7 +209,7 @@ SSID 1 : LAB-ENGLISH
                     patch("motor_wifi.cli.run_netsh_scan", side_effect=lambda: (order.append("scan"), SPANISH_SAMPLE)[1]), \
                     patch("motor_wifi.cli.submit_observations", side_effect=lambda items, _: (order.append("save"), [{"assetId": items[0].asset_id}])[1]):
                 with redirect_stdout(io.StringIO()):
-                    result = main(["--authorization", str(path)])
+                    result = main(["--authorization", str(path), "--scanner", "netsh"])
         self.assertEqual(0, result)
         self.assertEqual(["permit", "scan", "save"], order)
 
@@ -244,7 +244,7 @@ SSID 1 : LAB-ENGLISH
                     patch("motor_wifi.cli.run_netsh_scan", return_value=SPANISH_SAMPLE), \
                     patch("motor_wifi.cli.submit_observations", side_effect=SubmissionError("falló")), \
                     redirect_stdout(output), redirect_stderr(errors):
-                result = main(["--authorization", str(path)])
+                result = main(["--authorization", str(path), "--scanner", "netsh"])
         self.assertEqual(3, result)
         self.assertEqual("", output.getvalue())
         self.assertIn("falló", errors.getvalue())

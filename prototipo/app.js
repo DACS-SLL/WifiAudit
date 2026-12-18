@@ -18,7 +18,7 @@
     window.WifiAuditLive.start();
     return;
   }
-  const names = { dashboard:"Dashboard", inventario:"Inventario", autorizacion:"Autorización", evaluacion:"Evaluación de seguridad", prueba:"Prueba controlada", diccionarios:"Diccionarios", resultados:"Resultados", alertas:"Alertas", auditorias:"Historial de auditorías" };
+  const names = { dashboard:"Dashboard", inventario:"Inventario", autorizacion:"Autorización", evaluacion:"Evaluación de seguridad", prueba:"Prueba controlada", diccionarios:"Diccionarios", resultados:"Resultados", alertas:"Alertas", auditorias:"Historial de auditorías", configuracion:"Configuración" };
   const toUiNetwork = item => ({
     id: String(item.id), name: String(item.name), channel: item.channel ?? "—",
     signal: item.signalDbm === null || item.signalDbm === undefined ? (item.signal || "No aplica") : `${item.signalDbm} dBm`,
@@ -152,9 +152,10 @@
     if (simulationNotice) simulationNotice.hidden = false;
     if (badge) badge.textContent = state.integration?.error ? "API SIN CONEXIÓN" : state.integration?.mode === "remota" ? "API REMOTA" : "API SIMULADA";
     document.querySelectorAll("[data-module]").forEach(button => button.classList.toggle("active", button.dataset.module === state.module));
-    const pages = { dashboard, inventario, autorizacion, evaluacion, prueba, diccionarios, resultados, alertas, auditorias };
+    const pages = { dashboard, inventario, autorizacion, evaluacion, prueba, diccionarios, resultados, alertas, auditorias, configuracion };
     view.innerHTML = pages[state.module](); modalRoot.innerHTML = modal();
   }
+  function config() { return `<div class="section-heading"><div><h2>Configuración</h2><p class="lead">Ajustes de la demostración.</p></div></div><section class="card"><p class="mini">En la demostración los datos son de ejemplo y no se cargan desde un backend. Usa <b>Restablecer datos</b> en la barra superior para volver al estado inicial.</p></section>`; }
   function go(module) { state.module = module; state.modal = null; save(); render(); }
   function upsertAuthorization(networkId) { const record = state.authorizations.find(item => item.networkId === networkId); if (record) record.date = now(); else state.authorizations.unshift({ networkId, date:now() }); const item = network(networkId); item.access = "Autorizada"; }
   function generateEvaluation(networkId) { const item = network(networkId); const generated = automaticEvaluation(item); item.evaluation = generated.status; state.selectedNetwork = networkId; }

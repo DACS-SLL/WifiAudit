@@ -60,12 +60,17 @@ def test_v2_database_migrates_without_losing_existing_assets(tmp_path):
     with sqlite3.connect(path) as connection:
         connection.execute("CREATE TABLE assets (assetId TEXT PRIMARY KEY, ssid TEXT NOT NULL)")
         connection.execute("INSERT INTO assets VALUES (?, ?)", ("lab-radio-01", "LABORATORIO"))
+        connection.execute(
+            "CREATE TABLE authorizations ("
+            "id TEXT PRIMARY KEY, assetId TEXT NOT NULL, actorName TEXT NOT NULL, scope TEXT NOT NULL, "
+            "grantedAt TEXT NOT NULL, expiresAt TEXT NOT NULL, revokedAt TEXT, UNIQUE(id, assetId))")
         connection.execute("PRAGMA user_version = 2")
     create_app(path, TOKEN)
     with sqlite3.connect(path) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 7
         assert connection.execute("SELECT ssid FROM assets WHERE assetId = ?", ("lab-radio-01",)).fetchone()[0] == "LABORATORIO"
         assert connection.execute("SELECT COUNT(*) FROM dictionaries").fetchone()[0] == 0
+        assert connection.execute("SELECT reason FROM authorizations").fetchall() == []
 
 
 def test_controlled_permissions_require_known_radio_and_do_not_start_jobs(tmp_path):
