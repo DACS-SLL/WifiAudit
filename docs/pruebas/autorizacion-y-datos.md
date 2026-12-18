@@ -31,4 +31,3 @@ DC3 agrega pruebas de reglas y el recorrido con evaluación real de metadatos.
 La prueba de reinicio recrea la aplicación y sus conexiones SQLite; no simula un corte eléctrico.
 
 DC1–DC3 quedó aceptado para fusión según la revisión sin observaciones registrada en el PR #1.
-La integración con datos del motor EP2/EP3 y la interfaz de Álvaro sigue pendiente.
